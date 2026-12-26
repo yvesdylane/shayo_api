@@ -41,3 +41,39 @@ GET http://localhost:3000
 
 ### Google test page (open in browser)
 # GET http://localhost:3000/auth/test
+
+### Verify the account (outside production the code is in the server log)
+POST http://localhost:3000/auth/verify
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "code": "PASTE_CODE"
+}
+
+### Top up the wallet
+POST http://localhost:3000/wallet/top-up
+Authorization: Bearer INSERT_JWT_HERE
+Content-Type: application/json
+
+{
+  "provider": "mtn_momo",
+  "amount": 5000,
+  "phone": "+237650123456",
+  "trxId": "MP250101.1200.A12345"
+}
+
+### Branch menu
+GET http://localhost:3000/branches/1/menu?page=1&limit=20
+
+### Place an order (ids come from the branch menu)
+POST http://localhost:3000/orders
+Authorization: Bearer INSERT_JWT_HERE
+Idempotency-Key: order-0001
+Content-Type: application/json
+
+{
+  "branchId": 1,
+  "dishes": [{ "id": 1, "quantity": 2 }],
+  "drinks": [{ "id": 1, "quantity": 1 }]
+}
