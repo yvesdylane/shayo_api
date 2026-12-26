@@ -1,5 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Module, OnModuleDestroy } from '@nestjs/common';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
+import { prisma } from '../auth/prismaClient';
 import { isProduction } from '../config/env';
 import { AuthController } from '../controllers/authController';
 import { AuthTestController } from '../controllers/authTestController';
@@ -36,4 +37,9 @@ import { UserService } from '../services/userService';
   ],
   exports: [AuthService, JwtModule, JwtAuthGuard],
 })
-export class AuthModule {}
+export class AuthModule implements OnModuleDestroy {
+  /** Better Auth has its own database client, which Nest does not know. */
+  async onModuleDestroy() {
+    await prisma.$disconnect();
+  }
+}
