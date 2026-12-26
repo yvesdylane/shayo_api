@@ -269,7 +269,8 @@ CREATE TABLE payment(
     order_id BIGINT REFERENCES orders(id) PRIMARY KEY,
     points INTEGER,
     deduction INTEGER DEFAULT NULL,
-    reason TEXT
+    reason TEXT,
+    special_point_usage JSONB -- which grants paid for the order, needed for exact refunds
 );
 
 CREATE TABLE order_drinks (

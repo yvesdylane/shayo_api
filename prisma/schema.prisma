@@ -432,6 +432,8 @@ model Payment {
   deduction Int?
   reason    String? @db.Text
 
+  specialPointUsage Json? @map("special_point_usage") @db.JsonB
+
   user  User  @relation(fields: [userId], references: [id])
   order Order @relation(fields: [orderId], references: [id])
 
