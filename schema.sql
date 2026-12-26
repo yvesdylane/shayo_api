@@ -389,3 +389,9 @@ CREATE INDEX idx_branch_notifications_branch_id ON branch_notifications(branch_i
 CREATE INDEX idx_branch_wallets_branch_id ON branch_wallets(branch_id);
 CREATE INDEX idx_promotions_type ON promotions(type);
 CREATE INDEX idx_promotions_dates ON promotions(start_date, end_date);
+CREATE INDEX idx_restaurant_users_restaurant_branch_id ON restaurant_users(restaurant_branch_id);
+CREATE INDEX idx_branch_dishes_restaurant_dish_id ON branch_dishes(restaurant_dish_id);
+CREATE INDEX idx_branch_drinks_restaurant_drink_id ON branch_drinks(restaurant_drink_id);
+CREATE INDEX idx_order_dish_dish_id ON order_dish(dish_id);
+CREATE INDEX idx_order_drinks_drink_id ON order_drinks(drink_id);
+CREATE INDEX idx_branch_wallets_restaurant_id ON branch_wallets(restaurant_id);

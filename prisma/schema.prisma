@@ -202,6 +202,7 @@ model RestaurantUser {
   @@unique([userId, restaurantId, restaurantBranchId])
   @@index([userId])
   @@index([restaurantId])
+  @@index([restaurantBranchId])
   @@map("restaurant_users")
 }
 
@@ -288,6 +289,7 @@ model BranchDish {
 
   @@unique([branchId, restaurantDishId])
   @@index([branchId])
+  @@index([restaurantDishId])
   @@map("branch_dishes")
 }
 
@@ -308,6 +310,7 @@ model BranchDrink {
 
   @@unique([branchId, restaurantDrinkId])
   @@index([branchId])
+  @@index([restaurantDrinkId])
   @@map("branch_drinks")
 }
 
@@ -454,6 +457,7 @@ model OrderDish {
   dish  BranchDish @relation(fields: [dishId], references: [id])
 
   @@index([orderId])
+  @@index([dishId])
   @@map("order_dish")
 }
 
@@ -469,6 +473,7 @@ model OrderDrink {
   drink BranchDrink @relation(fields: [drinkId], references: [id])
 
   @@index([orderId])
+  @@index([drinkId])
   @@map("order_drinks")
 }
 
@@ -512,6 +517,7 @@ model BranchWallet {
   restaurant Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   @@index([branchId])
+  @@index([restaurantId])
   @@map("branch_wallets")
 }
 
