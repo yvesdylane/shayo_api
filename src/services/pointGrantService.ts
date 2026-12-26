@@ -1,0 +1,68 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { GrantPointsDto } from '../dto/grantPointsDto';
+import { UserNotificationModel } from '../models/userNotificationModel';
+import { inDays } from '../utils/dates';
+import { PrismaService } from './prismaService';
+import { PromotionService } from './promotionService';
+import { WalletService } from './walletService';
+
+@Injectable()
+export class PointGrantService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly wallets: WalletService,
+    private readonly promotions: PromotionService,
+  ) {}
+
+  /** Gives special points to every user in the list, or to nobody. */
+  async grant(userIds: string[], dto: GrantPointsDto) {
+    const { amount, expiresAt, source } = await this.resolve(dto);
+
+    await this.prisma.$transaction(async (tx) => {
+      const known = await tx.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true },
+      });
+      if (known.length !== userIds.length) {
+        const ids = new Set(known.map((user) => user.id));
+        const missing = userIds.filter((id) => !ids.has(id));
+        throw new NotFoundException(`Users not found: ${missing.join(', ')}`);
+      }
+
+      await this.wallets.grant(tx, userIds, { amount, expiresAt, source });
+      await tx.userNotification.createMany({
+        data: userIds.map(
+          (userId) =>
+            new UserNotificationModel({
+              userId,
+              content: `You received ${amount} special points, valid until ${expiresAt.toISOString().slice(0, 10)}`,
+            }),
+        ),
+      });
+    });
+    return { users: userIds.length, points: amount, expiresAt, source };
+  }
+
+  private async resolve(dto: GrantPointsDto) {
+    if (dto.promotionId !== undefined) {
+      const { name, config } = await this.promotions.findGrant(dto.promotionId);
+      return {
+        amount: config.points,
+        expiresAt: inDays(config.expiresInDays),
+        source: dto.source ?? name,
+      };
+    }
+    if (dto.expiresAt! <= new Date()) {
+      throw new BadRequestException('expiresAt must be in the future');
+    }
+    return {
+      amount: dto.points!,
+      expiresAt: dto.expiresAt!,
+      source: dto.source ?? null,
+    };
+  }
+}
