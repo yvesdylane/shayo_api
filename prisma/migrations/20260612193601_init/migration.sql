@@ -1,6 +1,3 @@
--- CreateSchema
-CREATE SCHEMA IF NOT EXISTS "public";
-
 -- CreateEnum
 CREATE TYPE "food_type" AS ENUM ('appetizer', 'main_course', 'dessert', 'chewable');
 
@@ -27,6 +24,7 @@ CREATE TABLE "users" (
     "email" VARCHAR(100) NOT NULL,
     "phone" VARCHAR(20),
     "user_name" VARCHAR(50) NOT NULL,
+    "password" VARCHAR(255) NOT NULL,
     "bio" TEXT,
     "dob" DATE,
     "region" VARCHAR(50),
