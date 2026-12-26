@@ -1,0 +1,413 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { CreateOrderDto } from '../dto/createOrderDto';
+import type { OrderItemDto } from '../dto/orderItemDto';
+import { OrderQueryDto } from '../dto/orderQueryDto';
+import { OrderResponseDto } from '../dto/orderResponseDto';
+import { PaginatedDto } from '../dto/paginatedDto';
+import { UpdateOrderStatusDto } from '../dto/updateOrderStatusDto';
+import { BranchNotificationModel } from '../models/branchNotificationModel';
+import { BranchWalletModel } from '../models/branchWalletModel';
+import { OrderDishModel } from '../models/orderDishModel';
+import { OrderDrinkModel } from '../models/orderDrinkModel';
+import { OrderModel } from '../models/orderModel';
+import { PaymentModel } from '../models/paymentModel';
+import { UserNotificationModel } from '../models/userNotificationModel';
+import { ORDER_DETAILS } from '../utils/orderDetails';
+import { canMoveOrder } from '../utils/orderTransitions';
+import { priceToPoints } from '../utils/points';
+import { NotificationService } from './notificationService';
+import { PrismaService } from './prismaService';
+import { PromotionService } from './promotionService';
+import { SystemSettingService } from './systemSettingService';
+import { GrantUsage, WalletService } from './walletService';
+
+const MAX_TOTAL = 99_999_999.99;
+
+/** What an order line needs to know about a dish or a drink. */
+interface PricedItem {
+  id: number;
+  name: string;
+  price: Prisma.Decimal;
+  isAvailable: boolean;
+}
+
+@Injectable()
+export class OrderService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly wallets: WalletService,
+    private readonly promotions: PromotionService,
+    private readonly settings: SystemSettingService,
+    private readonly notifications: NotificationService,
+  ) {}
+
+  /**
+   * Places and pays an order in one transaction. A client that repeats a
+   * request with the same idempotency key gets the first order back.
+   */
+  async place(
+    userId: string,
+    dto: CreateOrderDto,
+    idempotencyKey: string | null,
+  ): Promise<OrderResponseDto> {
+    const repeated = await this.findByKey(userId, idempotencyKey);
+    if (repeated) return repeated;
+
+    try {
+      const id = await this.prisma.$transaction((tx) =>
+        this.placeIn(tx, userId, dto, idempotencyKey),
+      );
+      return await this.findOne({ id });
+    } catch (error) {
+      // The same request arrived twice at the same time and the other one won
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const winner = await this.findByKey(userId, idempotencyKey);
+        if (winner) return winner;
+      }
+      throw error;
+    }
+  }
+
+  getForUser(userId: string, id: bigint): Promise<OrderResponseDto> {
+    return this.findOne({ id, userId });
+  }
+
+  getForBranch(branchId: number, id: bigint): Promise<OrderResponseDto> {
+    return this.findOne({ id, branchId });
+  }
+
+  listForUser(userId: string, query: OrderQueryDto) {
+    return this.list({ userId }, query);
+  }
+
+  listForBranch(branchId: number, query: OrderQueryDto) {
+    return this.list({ branchId }, query);
+  }
+
+  listForRestaurant(
+    restaurantId: number,
+    branchId: number | undefined,
+    query: OrderQueryDto,
+  ) {
+    return this.list({ branchId, branch: { restaurantId } }, query);
+  }
+
+  async cancel(userId: string, id: bigint): Promise<OrderResponseDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.order.updateMany({
+        where: { id, userId, status: 'pending' },
+        data: { status: 'cancelled' },
+      });
+      if (count === 0) {
+        const order = await tx.order.findFirst({ where: { id, userId } });
+        if (!order) throw new NotFoundException('Order not found');
+        throw new ConflictException('Only a pending order can be cancelled');
+      }
+
+      const order = await this.refund(tx, id);
+      if (order.branchId) {
+        await this.notifications.notifyBranch(
+          tx,
+          new BranchNotificationModel({
+            branchId: order.branchId,
+            content: `Order #${id} was cancelled by the customer`,
+          }),
+        );
+      }
+    });
+    return this.findOne({ id });
+  }
+
+  async updateStatus(
+    branchId: number,
+    id: bigint,
+    dto: UpdateOrderStatusDto,
+  ): Promise<OrderResponseDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.order.findFirst({ where: { id, branchId } });
+      if (!row) throw new NotFoundException('Order not found');
+
+      const order = new OrderModel(row);
+      if (!canMoveOrder(order.status, dto.status, order.isDelivery)) {
+        throw new ConflictException(
+          `An order cannot go from ${order.status} to ${dto.status}`,
+        );
+      }
+
+      // Only succeeds if nobody changed the order since it was read
+      const { count } = await tx.order.updateMany({
+        where: { id, status: order.status },
+        data: { status: dto.status },
+      });
+      if (count === 0) {
+        throw new ConflictException('The order was just updated, reload it');
+      }
+
+      if (dto.status === 'cancelled') await this.refund(tx, id);
+      if (dto.status === 'delivered') await this.settle(tx, order);
+      if (order.userId) {
+        await this.notifications.notifyUser(
+          tx,
+          new UserNotificationModel({
+            userId: order.userId,
+            content: `Your order #${id} is now ${dto.status.replaceAll('_', ' ')}`,
+          }),
+        );
+      }
+    });
+    return this.findOne({ id });
+  }
+
+  private async placeIn(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    dto: CreateOrderDto,
+    idempotencyKey: string | null,
+  ): Promise<bigint> {
+    if (dto.dishes.length + dto.drinks.length === 0) {
+      throw new BadRequestException('Order at least one dish or drink');
+    }
+    const branch = await tx.restaurantBranch.findFirst({
+      where: { id: dto.branchId, restaurant: { isVerified: true } },
+    });
+    if (!branch) throw new NotFoundException('Branch not found');
+
+    const dishes = this.priceLines(
+      dto.dishes,
+      await this.loadDishes(tx, dto),
+      'dish',
+    );
+    const drinks = this.priceLines(
+      dto.drinks,
+      await this.loadDrinks(tx, dto),
+      'drink',
+    );
+    const totalPrice = [...dishes, ...drinks].reduce(
+      (sum, line) => sum.add(line.totalPrice),
+      new Prisma.Decimal(0),
+    );
+    if (totalPrice.greaterThan(MAX_TOTAL)) {
+      throw new BadRequestException('This order is too large');
+    }
+
+    const { conversionRate } = await this.settings.get(tx);
+    const fullPoints = priceToPoints(totalPrice, conversionRate);
+    const promotion = await this.promotions.best(
+      tx,
+      'order_deduction',
+      totalPrice,
+      fullPoints,
+    );
+    const deduction = Math.min(promotion?.points ?? 0, fullPoints);
+    const points = fullPoints - deduction;
+    const usage = await this.wallets.spend(tx, userId, points);
+
+    const order = new OrderModel(
+      await tx.order.create({
+        data: new OrderModel({
+          userId,
+          branchId: branch.id,
+          totalPrice,
+          isDelivery: dto.isDelivery,
+          deliveryAddress: dto.isDelivery ? dto.deliveryAddress : null,
+          specialInstructions: dto.specialInstructions,
+          idempotencyKey,
+        }),
+      }),
+    );
+    await tx.orderDish.createMany({
+      data: dishes.map(
+        ({ itemId, ...line }) =>
+          new OrderDishModel({ ...line, orderId: order.id, dishId: itemId }),
+      ),
+    });
+    await tx.orderDrink.createMany({
+      data: drinks.map(
+        ({ itemId, ...line }) =>
+          new OrderDrinkModel({ ...line, orderId: order.id, drinkId: itemId }),
+      ),
+    });
+    await tx.payment.create({
+      data: new PaymentModel({
+        userId,
+        orderId: order.id,
+        points,
+        deduction,
+        reason: promotion?.promotion.name,
+        specialPointUsage: usage,
+      }),
+    });
+
+    // The branch earns the full price: promotions are paid by the platform.
+    // The money stays pending until the order is delivered.
+    await tx.branchWallet.upsert({
+      where: { branchId: branch.id },
+      create: new BranchWalletModel({
+        branchId: branch.id,
+        restaurantId: branch.restaurantId,
+        pendingBalance: totalPrice,
+      }),
+      update: { pendingBalance: { increment: totalPrice } },
+    });
+    await this.notifications.notifyBranch(
+      tx,
+      new BranchNotificationModel({
+        branchId: branch.id,
+        content: `New order #${order.id}`,
+      }),
+    );
+    return order.id;
+  }
+
+  private async loadDishes(
+    tx: Prisma.TransactionClient,
+    dto: CreateOrderDto,
+  ): Promise<PricedItem[]> {
+    const rows = await tx.branchDish.findMany({
+      where: {
+        branchId: dto.branchId,
+        id: { in: dto.dishes.map((item) => item.id) },
+      },
+      include: { restaurantDish: { include: { dish: true } } },
+    });
+    return rows.map(({ restaurantDish, ...row }) => ({
+      id: row.id,
+      name: restaurantDish.dish.name,
+      price: row.price ?? restaurantDish.price,
+      isAvailable: row.isAvailable && restaurantDish.isAvailable,
+    }));
+  }
+
+  private async loadDrinks(
+    tx: Prisma.TransactionClient,
+    dto: CreateOrderDto,
+  ): Promise<PricedItem[]> {
+    const rows = await tx.branchDrink.findMany({
+      where: {
+        branchId: dto.branchId,
+        id: { in: dto.drinks.map((item) => item.id) },
+      },
+      include: { restaurantDrink: { include: { drink: true } } },
+    });
+    return rows.map(({ restaurantDrink, ...row }) => ({
+      id: row.id,
+      name: restaurantDrink.drink.name,
+      price: row.price ?? restaurantDrink.price,
+      isAvailable: row.isAvailable && restaurantDrink.isAvailable,
+    }));
+  }
+
+  private priceLines(
+    items: OrderItemDto[],
+    menu: PricedItem[],
+    kind: 'dish' | 'drink',
+  ) {
+    const byId = new Map(menu.map((item) => [item.id, item]));
+    return items.map(({ id, quantity }) => {
+      const item = byId.get(id);
+      if (!item) {
+        throw new BadRequestException(`This branch has no ${kind} ${id}`);
+      }
+      if (!item.isAvailable) {
+        throw new ConflictException(`${item.name} is not available`);
+      }
+      return {
+        itemId: id,
+        quantity,
+        unitPrice: item.price,
+        totalPrice: item.price.mul(quantity),
+      };
+    });
+  }
+
+  /** Gives the points back and takes the money off the branch wallet. */
+  private async refund(
+    tx: Prisma.TransactionClient,
+    id: bigint,
+  ): Promise<OrderModel> {
+    const { payment, ...row } = await tx.order.findUniqueOrThrow({
+      where: { id },
+      include: { payment: true },
+    });
+    const order = new OrderModel(row);
+    if (payment) {
+      await this.wallets.refund(
+        tx,
+        payment,
+        (payment.specialPointUsage ?? []) as GrantUsage[],
+      );
+    }
+    if (order.branchId) {
+      await tx.branchWallet.update({
+        where: { branchId: order.branchId },
+        data: { pendingBalance: { decrement: order.totalPrice } },
+      });
+    }
+    return order;
+  }
+
+  /** Moves the money of a delivered order to the balance the branch can use. */
+  private async settle(tx: Prisma.TransactionClient, order: OrderModel) {
+    if (!order.branchId) return;
+    await tx.branchWallet.update({
+      where: { branchId: order.branchId },
+      data: {
+        pendingBalance: { decrement: order.totalPrice },
+        currentBalance: { increment: order.totalPrice },
+        totalEarned: { increment: order.totalPrice },
+      },
+    });
+  }
+
+  private async findByKey(userId: string, idempotencyKey: string | null) {
+    if (!idempotencyKey) return null;
+    const row = await this.prisma.order.findUnique({
+      where: { userId_idempotencyKey: { userId, idempotencyKey } },
+      include: ORDER_DETAILS,
+    });
+    return row && OrderResponseDto.from(row);
+  }
+
+  private async findOne(
+    where: Prisma.OrderWhereInput,
+  ): Promise<OrderResponseDto> {
+    const row = await this.prisma.order.findFirst({
+      where,
+      include: ORDER_DETAILS,
+    });
+    if (!row) throw new NotFoundException('Order not found');
+    return OrderResponseDto.from(row);
+  }
+
+  private async list(scope: Prisma.OrderWhereInput, query: OrderQueryDto) {
+    const where: Prisma.OrderWhereInput = {
+      ...scope,
+      status: query.status,
+      createdAt: { gte: query.from, lte: query.to },
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.order.findMany({
+        where,
+        include: ORDER_DETAILS,
+        orderBy: { id: 'desc' },
+        skip: query.skip,
+        take: query.limit,
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+    return new PaginatedDto(
+      rows.map((row) => OrderResponseDto.from(row)),
+      total,
+      query,
+    );
+  }
+}
