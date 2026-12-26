@@ -547,23 +547,24 @@ model SystemSetting {
   @@map("system_settings")
 }
 
-// Better Auth tables (Google OAuth)
-model user {
-  id           String   @id
-  name         String
-  email        String   @unique
-  emailVerified Boolean @map("email_verified")
-  image        String?
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+// Better Auth tables (Google OAuth). The Auth prefix matters: a model called `user`
+// shares the `prisma.user` accessor with the application User model.
+model AuthUser {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @map("email_verified")
+  image         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-  accounts account[]
-  sessions session[]
+  accounts AuthAccount[]
+  sessions AuthSession[]
 
   @@map("ba_users")
 }
 
-model session {
+model AuthSession {
   id        String   @id
   userId    String   @map("user_id")
   token     String   @unique
@@ -573,32 +574,32 @@ model session {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("ba_sessions")
 }
 
-model account {
-  id                    String   @id
-  userId                String   @map("user_id")
-  accountId             String   @map("account_id")
-  providerId            String   @map("provider_id")
-  accessToken           String?  @map("access_token")
-  refreshToken          String?  @map("refresh_token")
+model AuthAccount {
+  id                    String    @id
+  userId                String    @map("user_id")
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
   accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
   refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
   scope                 String?
-  idToken               String?  @map("id_token")
+  idToken               String?   @map("id_token")
   password              String?
-  createdAt             DateTime @default(now()) @map("created_at")
-  updatedAt             DateTime @updatedAt @map("updated_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
 
-  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("ba_accounts")
 }
 
-model verification {
+model AuthVerification {
   id         String   @id
   identifier String
   value      String
