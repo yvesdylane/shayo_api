@@ -48,10 +48,11 @@ pnpm install
 # Create environment file from template
 cp .env.example .env
 
-# Edit .env — set DATABASE_URL to your local PostgreSQL connection string
+# Edit .env: set DATABASE_URL to your local PostgreSQL, and random secrets
+# (openssl rand -hex 32) for JWT_SECRET and BETTER_AUTH_SECRET
 
 # Apply database migrations
-npx prisma migrate dev
+npx prisma migrate deploy
 
 # Generate Prisma client
 npx prisma generate
@@ -62,6 +63,40 @@ pnpm start:dev
 
 The server starts at `http://localhost:3000` (or `PORT` env variable).
 
+### First admin
+
+Register an account through `POST /auth/register`, then run:
+
+```bash
+pnpm admin:promote you@example.com
+```
+
+### Verification codes
+
+No email provider is connected yet. Outside production the codes are written to
+the server log. `src/services/codeDeliveryService.ts` is the only place to change.
+
+## How it works
+
+- **Roles:** platform admins are `SA` (super) or `AD`. Staff are `RA` (restaurant
+  admin), `BA` (branch admin) or `ST` (staff, no admin access). Only a super admin
+  can change admins and system settings.
+- **Several restaurants or branches:** send `X-Restaurant-Id` or `X-Branch-Id` to
+  choose one.
+- **Lists:** every list takes `page` and `limit` (at most 100) and returns
+  `{ data, meta }`.
+- **Points:** `conversion_rate` is the number of FCFA per point. A user sends money
+  to the platform number and submits the transaction id. The points arrive once an
+  admin has verified it. Special points that expire first are spent first.
+- **Orders:** paid with points when placed. Send an `Idempotency-Key` header to
+  make a retry safe. The branch earns the full price once the order is delivered,
+  and promotions are paid by the platform.
+- **Payouts:** a `withdrawer` transaction. The amount leaves the balance when it
+  is requested and comes back if an admin rejects it. The API does not send money
+  itself: an admin sends it and records the operator's transaction id.
+- **Models and DTOs:** `src/models` holds one class per table, used for every
+  insert. `src/dto` holds what the API accepts and returns.
+
 ## Available Commands
 
 | Action | Command |
@@ -69,7 +104,8 @@ The server starts at `http://localhost:3000` (or `PORT` env variable).
 | Dev server (watch) | `pnpm start:dev` |
 | Build | `pnpm build` |
 | Unit tests | `pnpm test` |
-| E2E tests | `pnpm test:e2e` |
+| E2E tests (needs `TEST_DATABASE_URL`) | `pnpm test:e2e` |
+| Make a super admin | `pnpm admin:promote <email>` |
 | Coverage | `pnpm test:cov` |
 | Lint + fix | `pnpm lint` |
 | Format | `pnpm format` |
