@@ -144,7 +144,9 @@ export class PromotionService {
     if (errors.length > 0) {
       throw new BadRequestException(
         errors.flatMap((error) =>
-          Object.values(error.constraints ?? {}).map((text) => `config.${text}`),
+          Object.values(error.constraints ?? {}).map(
+            (text) => `config.${text}`,
+          ),
         ),
       );
     }
