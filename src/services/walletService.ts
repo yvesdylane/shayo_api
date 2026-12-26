@@ -116,22 +116,32 @@ export class WalletService {
     });
   }
 
+  /** Gives the same expiring points to one or many users. */
   async grant(
     tx: Prisma.TransactionClient,
-    userId: string,
+    userIds: string[],
     grant: Pick<SpecialPointGrantModel, 'amount' | 'expiresAt' | 'source'>,
   ) {
-    const wallet = await this.lock(tx, userId);
-    await tx.specialPointGrant.create({
-      data: new SpecialPointGrantModel({
-        ...grant,
-        walletId: wallet.id,
-        remaining: grant.amount,
-      }),
+    await tx.userWallet.createMany({
+      data: userIds.map((userId) => new UserWalletModel({ userId })),
+      skipDuplicates: true,
     });
-    await tx.userWallet.update({
-      where: { id: wallet.id },
+    await tx.userWallet.updateMany({
+      where: { userId: { in: userIds } },
       data: { lifetimePoint: { increment: grant.amount } },
+    });
+    const wallets = await tx.userWallet.findMany({
+      where: { userId: { in: userIds } },
+    });
+    await tx.specialPointGrant.createMany({
+      data: wallets.map(
+        (wallet) =>
+          new SpecialPointGrantModel({
+            ...grant,
+            walletId: wallet.id,
+            remaining: grant.amount,
+          }),
+      ),
     });
   }
 
