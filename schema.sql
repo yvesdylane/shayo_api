@@ -313,6 +313,7 @@ CREATE TABLE transactions (
     phone VARCHAR(20),
     is_verified BOOLEAN DEFAULT FALSE,
     verified_at TIMESTAMPTZ,
+    rejected_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
