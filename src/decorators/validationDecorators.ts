@@ -27,8 +27,7 @@ export const IsMoney = (min = 0) =>
   );
 
 /** A number of points, capped so that sums still fit in an INTEGER column. */
-export const IsPoints = () =>
-  applyDecorators(IsInt(), Min(1), Max(10_000_000));
+export const IsPoints = () => applyDecorators(IsInt(), Min(1), Max(10_000_000));
 
 export const IsPhone = () =>
   Matches(/^\+?[0-9]{6,15}$/, {
