@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  Headers,
   Param,
   Patch,
   Post,
@@ -10,11 +9,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../decorators/currentUserDecorator';
+import { IdempotencyKey } from '../decorators/idempotencyKeyDecorator';
 import { CreateOrderDto } from '../dto/createOrderDto';
 import { OrderQueryDto } from '../dto/orderQueryDto';
 import { JwtAuthGuard } from '../guards/jwtAuthGuard';
 import { VerifiedUserGuard } from '../guards/verifiedUserGuard';
-import { IdempotencyKeyPipe } from '../pipes/idempotencyKeyPipe';
 import { ParseBigIdPipe } from '../pipes/parseBigIdPipe';
 import { OrderService } from '../services/orderService';
 import type { AuthUser } from '../types/authUser';
@@ -29,7 +28,7 @@ export class OrderController {
   place(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateOrderDto,
-    @Headers('idempotency-key', IdempotencyKeyPipe) key: string | null,
+    @IdempotencyKey() key: string | null,
   ) {
     return this.orderService.place(user.userId, dto, key);
   }
