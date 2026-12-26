@@ -82,6 +82,9 @@ model User {
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   verifiedAt   DateTime? @map("verified_at") @db.Timestamptz
   lastLogin    DateTime? @map("last_login") @db.Timestamptz
+  isBanned     Boolean   @default(false) @map("is_banned")
+
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz
 
   wallet          UserWallet?
   dishReviews     DishReview[]

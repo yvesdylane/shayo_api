@@ -18,7 +18,9 @@ CREATE TABLE users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     verified_at TIMESTAMPTZ,
-    last_login TIMESTAMPTZ
+    last_login TIMESTAMPTZ,
+    is_banned BOOLEAN NOT NULL DEFAULT FALSE,
+    password_changed_at TIMESTAMPTZ
 );
 
 CREATE TABLE user_wallet (
