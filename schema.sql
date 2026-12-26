@@ -13,7 +13,7 @@ CREATE TABLE users (
     region VARCHAR(50),
     image VARCHAR(255),
     is_verified BOOLEAN DEFAULT FALSE,
-    code VARCHAR(8),
+    code VARCHAR(64), -- keyed hash of the one-time code, never the code itself
     code_expire_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

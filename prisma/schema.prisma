@@ -76,7 +76,7 @@ model User {
   region       String?   @db.VarChar(50)
   image        String?   @db.VarChar(255)
   isVerified   Boolean   @default(false) @map("is_verified")
-  code         String?   @db.VarChar(8)
+  code         String?   @db.VarChar(64)
   codeExpireAt DateTime? @map("code_expire_at") @db.Timestamptz
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
