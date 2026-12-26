@@ -409,6 +409,7 @@ model Order {
   isDelivery          Boolean     @default(false) @map("is_delivery")
   deliveryAddress     String?     @map("delivery_address") @db.Text
   specialInstructions String?     @map("special_instructions") @db.Text
+  idempotencyKey      String?     @map("idempotency_key") @db.VarChar(64)
   createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -418,7 +419,7 @@ model Order {
   orderDishes OrderDish[]
   orderDrinks OrderDrink[]
 
-  @@index([userId])
+  @@unique([userId, idempotencyKey])
   @@index([branchId])
   @@index([status])
   @@index([createdAt])

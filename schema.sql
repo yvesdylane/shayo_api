@@ -259,8 +259,10 @@ CREATE TABLE orders (
     is_delivery BOOLEAN DEFAULT FALSE,
     delivery_address TEXT,
     special_instructions TEXT,
+    idempotency_key VARCHAR(64),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(user_id, idempotency_key)
 );
 
 -- payment for an order done through points; user_id is the payer (may differ from order owner)
@@ -373,7 +375,6 @@ CREATE INDEX idx_drink_review_drink_id ON drink_review(drink_id);
 CREATE INDEX idx_drink_review_user_id ON drink_review(user_id);
 CREATE INDEX idx_branch_review_branch_id ON branch_review(branch_id);
 CREATE INDEX idx_branch_review_user_id ON branch_review(user_id);
-CREATE INDEX idx_orders_user_id ON orders(user_id);
 CREATE INDEX idx_orders_branch_id ON orders(branch_id);
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_orders_created_at ON orders(created_at);
