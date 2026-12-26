@@ -105,8 +105,8 @@ export class PayoutService {
           new BranchNotificationModel({
             branchId: payout.branchId,
             content: dto.approve
-              ? `Your payout of ${payout.amount} FCFA was sent`
-              : `Your payout of ${payout.amount} FCFA was rejected: ${dto.reason}`,
+              ? `Your payout of ${payout.amount.toString()} FCFA was sent`
+              : `Your payout of ${payout.amount.toString()} FCFA was rejected: ${dto.reason}`,
           }),
         );
       }

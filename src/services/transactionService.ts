@@ -87,7 +87,7 @@ export class TransactionService {
 
       const content = dto.approve
         ? await this.credit(tx, topUp)
-        : `Your top-up of ${topUp.amount} FCFA was rejected: ${dto.reason}`;
+        : `Your top-up of ${topUp.amount.toString()} FCFA was rejected: ${dto.reason}`;
       await this.notifications.notifyUser(
         tx,
         new UserNotificationModel({ userId: topUp.userId, content }),
