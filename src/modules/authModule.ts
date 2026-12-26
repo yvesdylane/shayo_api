@@ -1,21 +1,39 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
+import { isProduction } from '../config/env';
 import { AuthController } from '../controllers/authController';
 import { AuthTestController } from '../controllers/authTestController';
-import { AuthService } from '../services/authService';
 import { JwtAuthGuard } from '../guards/jwtAuthGuard';
+import { AuthService } from '../services/authService';
+import { CodeDeliveryService } from '../services/codeDeliveryService';
+import { CodeService } from '../services/codeService';
+import { UserService } from '../services/userService';
 
 @Module({
   imports: [
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: process.env.JWT_SECRET,
-        signOptions: { expiresIn: 604800 },
+        signOptions: {
+          algorithm: 'HS256',
+          expiresIn: (process.env.JWT_EXPIRES_IN ??
+            '7d') as JwtSignOptions['expiresIn'],
+        },
+        verifyOptions: { algorithms: ['HS256'] },
       }),
     }),
   ],
-  controllers: [AuthController, AuthTestController],
-  providers: [AuthService, JwtAuthGuard],
+  // The Google test page is a development tool
+  controllers: isProduction()
+    ? [AuthController]
+    : [AuthController, AuthTestController],
+  providers: [
+    AuthService,
+    UserService,
+    CodeService,
+    CodeDeliveryService,
+    JwtAuthGuard,
+  ],
   exports: [AuthService, JwtModule, JwtAuthGuard],
 })
 export class AuthModule {}

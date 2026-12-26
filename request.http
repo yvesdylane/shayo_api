@@ -33,7 +33,7 @@ Content-Type: application/json
 }
 
 ### Get current user (replace TOKEN with actual JWT from login/Google response)
-GET http://localhost:3000/user/me
+GET http://localhost:3000/auth/me
 Authorization: Bearer INSERT_JWT_HERE
 
 ### Health check
