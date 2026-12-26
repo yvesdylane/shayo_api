@@ -541,6 +541,7 @@ model Promotion {
 model SystemSetting {
   id             Int    @id @default(autoincrement())
   number         String @default("+237652650173") @db.VarChar(16)
+  /// How many FCFA one point is worth
   conversionRate Int    @default(1) @map("conversion_rate")
 
   @@map("system_settings")

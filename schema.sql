@@ -354,7 +354,7 @@ CREATE TABLE promotions (
 CREATE TABLE system_settings (
     id SERIAL PRIMARY KEY,
     number VARCHAR(16) DEFAULT '+237652650173',
-    conversion_rate INTEGER DEFAULT 1
+    conversion_rate INTEGER DEFAULT 1 CHECK (conversion_rate > 0) -- FCFA per point
 );
 
 -- Indexes for performance
