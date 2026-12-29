@@ -15,13 +15,20 @@ export class SystemSettingService {
   async get(
     client: Prisma.TransactionClient = this.prisma,
   ): Promise<SystemSettingModel> {
-    const row =
-      (await client.systemSetting.findUnique({ where: { id: SETTINGS.id } })) ??
-      (await client.systemSetting.upsert({
-        where: { id: SETTINGS.id },
-        create: SETTINGS,
-        update: {},
-      }));
+    const known = await client.systemSetting.findUnique({
+      where: { id: SETTINGS.id },
+    });
+    if (known) return new SystemSettingModel(known);
+
+    // When many requests come first together, one adds the row and the others
+    // skip it. A conflict would end the transaction of the caller.
+    await client.systemSetting.createMany({
+      data: SETTINGS,
+      skipDuplicates: true,
+    });
+    const row = await client.systemSetting.findUniqueOrThrow({
+      where: { id: SETTINGS.id },
+    });
     return new SystemSettingModel(row);
   }
 
@@ -30,10 +37,10 @@ export class SystemSettingService {
   }
 
   async update(dto: UpdateSystemSettingDto): Promise<SystemSettingResponseDto> {
-    const row = await this.prisma.systemSetting.upsert({
+    await this.get();
+    const row = await this.prisma.systemSetting.update({
       where: { id: SETTINGS.id },
-      create: new SystemSettingModel({ ...dto, id: SETTINGS.id }),
-      update: dto,
+      data: dto,
     });
     return SystemSettingResponseDto.from(new SystemSettingModel(row));
   }
