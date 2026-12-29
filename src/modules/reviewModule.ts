@@ -8,6 +8,6 @@ import { AuthModule } from './authModule';
   imports: [AuthModule],
   controllers: [ReviewController],
   providers: [ReviewService, RatingService],
-  exports: [ReviewService],
+  exports: [ReviewService, RatingService],
 })
 export class ReviewModule {}
