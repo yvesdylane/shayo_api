@@ -6,6 +6,7 @@ import { AdminMoneyController } from '../controllers/adminMoneyController';
 import { AdminNotificationController } from '../controllers/adminNotificationController';
 import { AdminOrderController } from '../controllers/adminOrderController';
 import { AdminPlatformController } from '../controllers/adminPlatformController';
+import { AdminPointGrantController } from '../controllers/adminPointGrantController';
 import { AdminPromotionController } from '../controllers/adminPromotionController';
 import { AdminRestaurantController } from '../controllers/adminRestaurantController';
 import { AdminReviewController } from '../controllers/adminReviewController';
@@ -51,6 +52,7 @@ import { WalletModule } from './walletModule';
     AdminDishController,
     AdminDrinkController,
     AdminNotificationController,
+    AdminPointGrantController,
   ],
   providers: [
     AdminService,
