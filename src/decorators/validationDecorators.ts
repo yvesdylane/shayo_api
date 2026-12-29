@@ -9,6 +9,7 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  ValidationOptions,
 } from 'class-validator';
 import { MAX_INT } from '../pipes/parseIdPipe';
 
@@ -16,7 +17,8 @@ import { MAX_INT } from '../pipes/parseIdPipe';
 export const IsOmittable = () =>
   ValidateIf((_, value: unknown) => value !== undefined);
 
-export const IsId = () => applyDecorators(IsInt(), Min(1), Max(MAX_INT));
+export const IsId = (options?: ValidationOptions) =>
+  applyDecorators(IsInt(options), Min(1, options), Max(MAX_INT, options));
 
 /** An amount of FCFA that fits in a DECIMAL(10, 2) column. */
 export const IsMoney = (min = 0) =>
