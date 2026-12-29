@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { BranchOrderResponseDto } from '../dto/branchOrderResponseDto';
 import { CancelOrderDto } from '../dto/cancelOrderDto';
 import { CreateOrderDto } from '../dto/createOrderDto';
 import type { OrderItemDto } from '../dto/orderItemDto';
@@ -30,6 +31,13 @@ import { PrismaService } from './prismaService';
 import { PromotionService } from './promotionService';
 import { SystemSettingService } from './systemSettingService';
 import { GrantUsage, WalletService } from './walletService';
+
+const BRANCH_ORDER_DETAILS = {
+  ...ORDER_DETAILS,
+  user: {
+    select: { userName: true, firstName: true, surName: true, phone: true },
+  },
+} satisfies Prisma.OrderInclude;
 
 const MAX_TOTAL = 99_999_999.99;
 
@@ -85,16 +93,39 @@ export class OrderService {
     return this.findOne({ id, userId });
   }
 
-  getForBranch(branchId: number, id: bigint): Promise<OrderResponseDto> {
-    return this.findOne({ id, branchId });
+  async getForBranch(
+    branchId: number,
+    id: bigint,
+  ): Promise<BranchOrderResponseDto> {
+    const row = await this.prisma.order.findFirst({
+      where: { id, branchId },
+      include: BRANCH_ORDER_DETAILS,
+    });
+    if (!row) throw new NotFoundException('Order not found');
+    return BranchOrderResponseDto.from(row);
   }
 
-  listForUser(userId: string, query: OrderQueryDto) {
-    return this.list({ userId }, query);
+  async listForUser(userId: string, query: OrderQueryDto) {
+    const where = this.matching({ userId }, query);
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.order.findMany({
+        where,
+        include: ORDER_DETAILS,
+        orderBy: { id: 'desc' },
+        skip: query.skip,
+        take: query.limit,
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+    return new PaginatedDto(
+      rows.map((row) => OrderResponseDto.from(row)),
+      total,
+      query,
+    );
   }
 
   listForBranch(branchId: number, query: OrderQueryDto) {
-    return this.list({ branchId }, query);
+    return this.listForStaff({ branchId }, query);
   }
 
   listForRestaurant(
@@ -102,7 +133,7 @@ export class OrderService {
     branchId: number | undefined,
     query: OrderQueryDto,
   ) {
-    return this.list({ branchId, branch: { restaurantId } }, query);
+    return this.listForStaff({ branchId, branch: { restaurantId } }, query);
   }
 
   async cancel(userId: string, id: bigint): Promise<OrderResponseDto> {
@@ -184,7 +215,7 @@ export class OrderService {
     branchId: number,
     id: bigint,
     dto: UpdateOrderStatusDto,
-  ): Promise<OrderResponseDto> {
+  ): Promise<BranchOrderResponseDto> {
     await this.prisma.$transaction(async (tx) => {
       const row = await tx.order.findFirst({ where: { id, branchId } });
       if (!row) throw new NotFoundException('Order not found');
@@ -217,7 +248,7 @@ export class OrderService {
         );
       }
     });
-    return this.findOne({ id });
+    return this.getForBranch(branchId, id);
   }
 
   private async placeIn(
@@ -441,16 +472,16 @@ export class OrderService {
     return OrderResponseDto.from(row);
   }
 
-  private async list(scope: Prisma.OrderWhereInput, query: OrderQueryDto) {
-    const where: Prisma.OrderWhereInput = {
-      ...scope,
-      status: query.status,
-      createdAt: { gte: query.from, lte: query.to },
-    };
+  /** Orders as a restaurant sees them. */
+  private async listForStaff(
+    scope: Prisma.OrderWhereInput,
+    query: OrderQueryDto,
+  ) {
+    const where = this.matching(scope, query);
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.order.findMany({
         where,
-        include: ORDER_DETAILS,
+        include: BRANCH_ORDER_DETAILS,
         orderBy: { id: 'desc' },
         skip: query.skip,
         take: query.limit,
@@ -458,9 +489,20 @@ export class OrderService {
       this.prisma.order.count({ where }),
     ]);
     return new PaginatedDto(
-      rows.map((row) => OrderResponseDto.from(row)),
+      rows.map((row) => BranchOrderResponseDto.from(row)),
       total,
       query,
     );
+  }
+
+  private matching(
+    scope: Prisma.OrderWhereInput,
+    query: OrderQueryDto,
+  ): Prisma.OrderWhereInput {
+    return {
+      ...scope,
+      status: query.status,
+      createdAt: { gte: query.from, lte: query.to },
+    };
   }
 }
