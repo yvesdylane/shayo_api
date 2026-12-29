@@ -270,6 +270,21 @@ describe('promotions and settings', () => {
       ...body,
     });
 
+  it('creates the settings once when many requests come first', async () => {
+    const read = () => app.call('get', '/admin/system-settings', admin);
+    const change = () => app.call('patch', '/admin/system-settings', admin, {});
+    for (let round = 0; round < 5; round++) {
+      await app.prisma.systemSetting.deleteMany();
+      const answers = await Promise.all(
+        Array.from({ length: 10 }, (_, i) => (i % 2 ? change() : read())),
+      );
+      expect(answers.map((answer) => answer.status)).toEqual(
+        Array(10).fill(200),
+      );
+      expect(await app.prisma.systemSetting.count()).toBe(1);
+    }
+  });
+
   it('checks the config against the type', async () => {
     await create({ type: 'top_up_bonus', config: {} }).expect(400);
     await create({ type: 'top_up_bonus', config: { percent: 101 } }).expect(
