@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AdminRestaurantQueryDto } from '../dto/adminRestaurantQueryDto';
+import { AdminRestaurantResponseDto } from '../dto/adminRestaurantResponseDto';
 import { CreateRestaurantDto } from '../dto/createRestaurantDto';
 import { PaginatedDto } from '../dto/paginatedDto';
 import { RestaurantBranchResponseDto } from '../dto/restaurantBranchResponseDto';
@@ -32,6 +33,15 @@ export class AdminRestaurantService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.restaurant.findMany({
         where,
+        include: {
+          restaurantUsers: {
+            where: { rank: StaffRank.RestaurantAdmin },
+            include: { user: true },
+            orderBy: { id: 'asc' },
+            take: 1,
+          },
+          _count: { select: { branches: true } },
+        },
         orderBy: { id: 'desc' },
         skip: query.skip,
         take: query.limit,
@@ -39,7 +49,7 @@ export class AdminRestaurantService {
       this.prisma.restaurant.count({ where }),
     ]);
     return new PaginatedDto(
-      rows.map((row) => RestaurantResponseDto.from(row)),
+      rows.map((row) => AdminRestaurantResponseDto.from(row)),
       total,
       query,
     );
