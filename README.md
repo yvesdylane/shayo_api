@@ -91,6 +91,8 @@ the server log. `src/services/codeDeliveryService.ts` is the only place to chang
 - **Orders:** paid with points when placed. Send an `Idempotency-Key` header to
   make a retry safe. The branch earns the full price once the order is delivered,
   and promotions are paid by the platform.
+- **Customer details:** a restaurant sees the name and phone of a customer only
+  while the order is open. They are null once it is delivered or cancelled.
 - **Payouts:** a `withdrawer` transaction. The amount leaves the balance when it
   is requested and comes back if an admin rejects it. The API does not send money
   itself: an admin sends it and records the operator's transaction id.
