@@ -8,6 +8,7 @@ import { AdminOrderController } from '../controllers/adminOrderController';
 import { AdminPlatformController } from '../controllers/adminPlatformController';
 import { AdminPointGrantController } from '../controllers/adminPointGrantController';
 import { AdminPromotionController } from '../controllers/adminPromotionController';
+import { AdminReportController } from '../controllers/adminReportController';
 import { AdminRestaurantController } from '../controllers/adminRestaurantController';
 import { AdminReviewController } from '../controllers/adminReviewController';
 import { AdminUserController } from '../controllers/adminUserController';
@@ -27,6 +28,7 @@ import { AuthModule } from './authModule';
 import { NotificationModule } from './notificationModule';
 import { OrderModule } from './orderModule';
 import { PayoutModule } from './payoutModule';
+import { ReportModule } from './reportModule';
 import { RestaurantModule } from './restaurantModule';
 import { ReviewModule } from './reviewModule';
 import { WalletModule } from './walletModule';
@@ -40,6 +42,7 @@ import { WalletModule } from './walletModule';
     RestaurantModule,
     OrderModule,
     ReviewModule,
+    ReportModule,
   ],
   controllers: [
     AdminAuthController,
@@ -54,6 +57,7 @@ import { WalletModule } from './walletModule';
     AdminDrinkController,
     AdminNotificationController,
     AdminPointGrantController,
+    AdminReportController,
   ],
   providers: [
     AdminService,
