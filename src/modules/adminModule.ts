@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AdminAuthController } from '../controllers/adminAuthController';
 import { AdminDishController } from '../controllers/adminDishController';
+import { AdminDrinkController } from '../controllers/adminDrinkController';
 import { AdminMoneyController } from '../controllers/adminMoneyController';
 import { AdminOrderController } from '../controllers/adminOrderController';
 import { AdminPlatformController } from '../controllers/adminPlatformController';
@@ -14,6 +15,7 @@ import { AdminReviewService } from '../services/adminReviewService';
 import { AdminService } from '../services/adminService';
 import { AdminUserService } from '../services/adminUserService';
 import { CatalogueDishService } from '../services/catalogueDishService';
+import { CatalogueDrinkService } from '../services/catalogueDrinkService';
 import { DashboardService } from '../services/dashboardService';
 import { PointGrantService } from '../services/pointGrantService';
 import { TransactionService } from '../services/transactionService';
@@ -45,6 +47,7 @@ import { WalletModule } from './walletModule';
     AdminOrderController,
     AdminReviewController,
     AdminDishController,
+    AdminDrinkController,
   ],
   providers: [
     AdminService,
@@ -56,6 +59,7 @@ import { WalletModule } from './walletModule';
     PointGrantService,
     TransactionService,
     CatalogueDishService,
+    CatalogueDrinkService,
   ],
 })
 export class AdminModule {}
