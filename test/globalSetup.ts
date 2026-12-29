@@ -20,8 +20,5 @@ export default async function globalSetup() {
   await client.query(
     `TRUNCATE ${rows.map((row) => row.name).join(', ')} RESTART IDENTITY CASCADE`,
   );
-  // The files run side by side, and the first use of the settings creates them:
-  // two first uses at the same time make one of them fail
-  await client.query('INSERT INTO system_settings DEFAULT VALUES');
   await client.end();
 }
