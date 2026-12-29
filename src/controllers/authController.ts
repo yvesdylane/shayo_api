@@ -94,6 +94,12 @@ export class AuthController {
     return this.userService.getProfile(user.userId);
   }
 
+  @Get('me/access')
+  @UseGuards(JwtAuthGuard)
+  getAccess(@CurrentUser() user: AuthUser) {
+    return this.userService.getAccess(user.userId);
+  }
+
   @Patch('me')
   @UseGuards(JwtAuthGuard)
   updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
