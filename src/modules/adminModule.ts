@@ -16,6 +16,7 @@ import { AdminRestaurantService } from '../services/adminRestaurantService';
 import { AdminReviewService } from '../services/adminReviewService';
 import { AdminService } from '../services/adminService';
 import { AdminUserService } from '../services/adminUserService';
+import { AdminWalletService } from '../services/adminWalletService';
 import { BroadcastService } from '../services/broadcastService';
 import { CatalogueDishService } from '../services/catalogueDishService';
 import { CatalogueDrinkService } from '../services/catalogueDrinkService';
@@ -66,6 +67,7 @@ import { WalletModule } from './walletModule';
     CatalogueDishService,
     CatalogueDrinkService,
     BroadcastService,
+    AdminWalletService,
   ],
 })
 export class AdminModule {}
