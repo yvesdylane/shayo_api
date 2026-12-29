@@ -77,3 +77,21 @@ Content-Type: application/json
   "dishes": [{ "id": 1, "quantity": 2 }],
   "drinks": [{ "id": 1, "quantity": 1 }]
 }
+
+### Sales report of the restaurant (restaurant admin)
+GET http://localhost:3000/restaurant-admin/reports?from=2026-12-01T00:00:00Z&to=2026-12-31T22:59:59Z
+Authorization: Bearer INSERT_JWT_HERE
+
+### Orders of the platform that are not delivered yet (admin)
+GET http://localhost:3000/admin/orders?stage=open&page=1&limit=20
+Authorization: Bearer INSERT_JWT_HERE
+
+### Send a message to every user (admin)
+POST http://localhost:3000/admin/notifications
+Authorization: Bearer INSERT_JWT_HERE
+Content-Type: application/json
+
+{
+  "audience": "all_users",
+  "content": "Shayo is closed on Monday"
+}
