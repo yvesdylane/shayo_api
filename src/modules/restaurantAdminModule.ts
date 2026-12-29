@@ -10,10 +10,11 @@ import { RestaurantDrinkService } from '../services/restaurantDrinkService';
 import { StaffService } from '../services/staffService';
 import { AuthModule } from './authModule';
 import { OrderModule } from './orderModule';
+import { ReportModule } from './reportModule';
 import { RestaurantModule } from './restaurantModule';
 
 @Module({
-  imports: [AuthModule, OrderModule, RestaurantModule],
+  imports: [AuthModule, OrderModule, RestaurantModule, ReportModule],
   controllers: [
     RestaurantBranchController,
     RestaurantDishController,
