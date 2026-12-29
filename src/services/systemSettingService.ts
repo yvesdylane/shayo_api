@@ -25,6 +25,10 @@ export class SystemSettingService {
     return new SystemSettingModel(row);
   }
 
+  async show(): Promise<SystemSettingResponseDto> {
+    return SystemSettingResponseDto.from(await this.get());
+  }
+
   async update(dto: UpdateSystemSettingDto): Promise<SystemSettingResponseDto> {
     const row = await this.prisma.systemSetting.upsert({
       where: { id: SETTINGS.id },

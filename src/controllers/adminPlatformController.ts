@@ -54,6 +54,11 @@ export class AdminPlatformController {
     return this.adminService.remove(admin, id);
   }
 
+  @Get('system-settings')
+  getSettings() {
+    return this.settingService.show();
+  }
+
   /** Super admins only: this decides where the money of every top-up goes. */
   @Patch('system-settings')
   @SuperAdminOnly()
