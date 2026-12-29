@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AdminTransactionQueryDto } from '../dto/adminTransactionQueryDto';
+import { AdminTransactionResponseDto } from '../dto/adminTransactionResponseDto';
 import { PaginatedDto } from '../dto/paginatedDto';
 import { ReviewTransactionDto } from '../dto/reviewTransactionDto';
 import { TopUpBonusConfigDto } from '../dto/topUpBonusConfigDto';
@@ -36,14 +37,16 @@ export class TransactionService {
   ) {}
 
   async list(query: AdminTransactionQueryDto) {
-    const where = {
+    const where: Prisma.TransactionWhereInput = {
       ...transactionFilter(query),
       userId: query.userId,
       branchId: query.branchId,
+      ...(query.search && this.matching(query.search)),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.transaction.findMany({
         where,
+        include: { user: true, branch: { include: { restaurant: true } } },
         orderBy: { id: 'desc' },
         skip: query.skip,
         take: query.limit,
@@ -51,7 +54,7 @@ export class TransactionService {
       this.prisma.transaction.count({ where }),
     ]);
     return new PaginatedDto(
-      rows.map((row) => TransactionResponseDto.from(row)),
+      rows.map((row) => AdminTransactionResponseDto.from(row)),
       total,
       query,
     );
@@ -95,6 +98,26 @@ export class TransactionService {
       return tx.transaction.findUniqueOrThrow({ where: { id } });
     });
     return TransactionResponseDto.from(row);
+  }
+
+  private matching(search: string): Prisma.TransactionWhereInput {
+    const text = { contains: search, mode: 'insensitive' as const };
+    return {
+      OR: [
+        { trxId: text },
+        {
+          user: {
+            OR: [
+              { userName: text },
+              { firstName: text },
+              { surName: text },
+              { phone: text },
+            ],
+          },
+        },
+        { branch: { OR: [{ name: text }, { restaurant: { name: text } }] } },
+      ],
+    };
   }
 
   /** Credits the points and the running bonus. Returns the news for the user. */
