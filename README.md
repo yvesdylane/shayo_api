@@ -94,6 +94,10 @@ the server log. `src/services/codeDeliveryService.ts` is the only place to chang
 - **Payouts:** a `withdrawer` transaction. The amount leaves the balance when it
   is requested and comes back if an admin rejects it. The API does not send money
   itself: an admin sends it and records the operator's transaction id.
+- **Reports:** sales count delivered orders, by the day they were placed in
+  Cameroon time. A report covers at most 366 days.
+- **Catalogue:** dishes and drinks are shared by every restaurant. One that is on a
+  menu cannot be deleted, because the menus would lose it.
 - **Models and DTOs:** `src/models` holds one class per table, used for every
   insert. `src/dto` holds what the API accepts and returns.
 
