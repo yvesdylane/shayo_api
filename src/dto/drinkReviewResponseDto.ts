@@ -1,8 +1,10 @@
+import type { DrinkModel } from '../models/drinkModel';
 import type { DrinkReviewModel } from '../models/drinkReviewModel';
 
 export class DrinkReviewResponseDto {
   id: string;
   drinkId: number;
+  itemName: string;
   message: string | null;
   quality: number | null;
   quantity: number | null;
@@ -11,10 +13,15 @@ export class DrinkReviewResponseDto {
   createdAt: Date;
   updatedAt: Date;
 
-  static from(review: DrinkReviewModel): DrinkReviewResponseDto {
+  static from(
+    review: DrinkReviewModel & {
+      drink: { restaurantDrink: { drink: DrinkModel } };
+    },
+  ): DrinkReviewResponseDto {
     const dto = new DrinkReviewResponseDto();
     dto.id = review.id.toString();
     dto.drinkId = review.drinkId;
+    dto.itemName = review.drink.restaurantDrink.drink.name;
     dto.message = review.message;
     dto.quality = review.quality?.toNumber() ?? null;
     dto.quantity = review.quantity?.toNumber() ?? null;

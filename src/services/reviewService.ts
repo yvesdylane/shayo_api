@@ -15,6 +15,13 @@ import { BranchReviewModel } from '../models/branchReviewModel';
 import { PrismaService } from './prismaService';
 import { RatingService } from './ratingService';
 
+const DISH_NAME = {
+  dish: { include: { restaurantDish: { include: { dish: true } } } },
+} as const;
+const DRINK_NAME = {
+  drink: { include: { restaurantDrink: { include: { drink: true } } } },
+} as const;
+
 /**
  * A user has one review per dish, drink or branch. Sending it again replaces
  * the earlier one. Reviews belong to the item itself, not to an order.
@@ -45,6 +52,7 @@ export class ReviewService {
         where: { userId_dishId: { userId, dishId: review.dishId } },
         create: review,
         update: this.scores(dto),
+        include: DISH_NAME,
       });
       await this.ratings.refreshDish(tx, review.dishId);
       return saved;
@@ -71,6 +79,7 @@ export class ReviewService {
         where: { userId_drinkId: { userId, drinkId: review.drinkId } },
         create: review,
         update: this.scores(dto),
+        include: DRINK_NAME,
       });
       await this.ratings.refreshDrink(tx, review.drinkId);
       return saved;
@@ -133,6 +142,7 @@ export class ReviewService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.dishReview.findMany({
         where,
+        include: DISH_NAME,
         orderBy: { id: 'desc' },
         skip: query.skip,
         take: query.limit,
@@ -153,6 +163,7 @@ export class ReviewService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.drinkReview.findMany({
         where,
+        include: DRINK_NAME,
         orderBy: { id: 'desc' },
         skip: query.skip,
         take: query.limit,
