@@ -88,7 +88,7 @@
 | 36 | GET | `/admin/admins` | List platform admins | Admin | ✅ | |
 | 37 | POST | `/admin/admins` | Create platform admin | Admin | ✅ | |
 | 38 | DELETE | `/admin/admins/:id` | Remove platform admin | Admin | ✅ | |
-| 39 | GET | `/admin/transactions` | All transactions (filterable) | Admin | ✅ | |
+| 39 | GET | `/admin/transactions` | All transactions with customer and branch (filterable, searchable) | Admin | ✅ | |
 | 40 | PATCH | `/admin/transactions/:id/verify` | Verify a pending transaction | Admin | ✅ | |
 | 41 | GET | `/admin/payouts` | List pending payout requests | Admin | ✅ | |
 | 42 | POST | `/admin/payouts/:id/process` | Process (approve) a payout | Admin | ✅ | |
@@ -141,7 +141,7 @@
 | 75 | GET | `/branch-admin/orders` | Branch orders | Branch Admin | ✅ | |
 | 76 | GET | `/branch-admin/orders/:id` | Order details | Branch Admin | ✅ | |
 | 77 | PATCH | `/branch-admin/orders/:id/status` | Update order status (preparing → ready → delivered) | Branch Admin | ✅ | |
-| 78 | GET | `/branch-admin/reviews` | Branch reviews | Branch Admin | ✅ | |
+| 78 | GET | `/branch-admin/reviews` | Branch reviews, with the name of the dish or drink | Branch Admin | ✅ | |
 | 79 | GET | `/branch-admin/wallet` | Branch wallet balance | Branch Admin | ✅ | |
 | 80 | POST | `/branch-admin/payout-request` | Request a payout | Branch Admin | ✅ | |
 | 81 | GET | `/branch-admin/payout-requests` | Payout request history | Branch Admin | ✅ | |
