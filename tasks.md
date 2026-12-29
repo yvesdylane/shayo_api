@@ -150,13 +150,46 @@
 
 ---
 
+## 10. Web dashboard
+
+Reports need `from` and `to`, at most 366 days apart. Sales count delivered orders,
+by the day they were placed in Cameroon.
+
+| # | Method | Path | Description | Role | Status | Completed by |
+|---|--------|------|-------------|------|--------|-------------|
+| 84 | GET | `/auth/me/access` | What the account may manage | All authenticated | ✅ | |
+| 85 | GET | `/admin/system-settings` | Read the system settings | Admin | ✅ | |
+| 86 | GET | `/admin/orders` | Search the orders of the platform | Admin | ✅ | |
+| 87 | GET | `/admin/orders/:id` | Order details with customer and branch | Admin | ✅ | |
+| 88 | POST | `/admin/orders/:id/cancel` | Cancel and refund an order that was not delivered | Admin | ✅ | |
+| 89 | GET | `/admin/reviews` | Search the reviews (dish, drink or branch) | Admin | ✅ | |
+| 90 | DELETE | `/admin/reviews/:type/:id` | Remove a review | Admin | ✅ | |
+| 91 | GET | `/admin/dishes` | Search the dish catalogue | Admin | ✅ | |
+| 92 | POST | `/admin/dishes` | Add a dish to the catalogue | Admin | ✅ | |
+| 93 | PATCH | `/admin/dishes/:id` | Change a dish of the catalogue | Admin | ✅ | |
+| 94 | DELETE | `/admin/dishes/:id` | Delete a dish that no restaurant uses | Admin | ✅ | |
+| 95 | GET | `/admin/drinks` | Search the drink catalogue | Admin | ✅ | |
+| 96 | POST | `/admin/drinks` | Add a drink to the catalogue | Admin | ✅ | |
+| 97 | PATCH | `/admin/drinks/:id` | Change a drink of the catalogue | Admin | ✅ | |
+| 98 | DELETE | `/admin/drinks/:id` | Delete a drink that no restaurant uses | Admin | ✅ | |
+| 99 | POST | `/admin/notifications` | Send a message to users or branches | Admin | ✅ | |
+| 100 | GET | `/admin/point-grants` | Free points given to customers | Admin | ✅ | |
+| 101 | GET | `/admin/wallets` | Branch wallets and their totals | Admin | ✅ | |
+| 102 | GET | `/admin/reports` | Sales report of the platform | Admin | ✅ | |
+| 103 | GET | `/restaurant-admin/reports` | Sales report of the restaurant or one branch | Restaurant Admin | ✅ | |
+| 104 | GET | `/branch-admin/reports` | Sales report of the branch | Branch Admin | ✅ | |
+| 105 | GET | `/restaurant-admin/restaurant` | Read the own restaurant | Restaurant Admin | ✅ | |
+| 106 | PATCH | `/restaurant-admin/restaurant` | Change the own restaurant | Restaurant Admin | ✅ | |
+
+---
+
 ## Summary
 
 | Role | Endpoint count |
 |------|---------------|
-| Public / Shared | 12 |
+| Public / Shared | 13 |
 | User | 13 |
-| General Admin | 24 |
-| Restaurant Admin | 18 |
-| Branch Admin | 16 |
-| **Total** | **83** |
+| General Admin | 42 |
+| Restaurant Admin | 21 |
+| Branch Admin | 17 |
+| **Total** | **106** |

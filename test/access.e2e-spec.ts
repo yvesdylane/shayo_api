@@ -15,12 +15,14 @@ const endpoints = readFileSync(join(__dirname, '../tasks.md'), 'utf8')
   }));
 
 const urlOf = (path: string) =>
-  path.replace(
-    ':id',
-    path.startsWith('/admin/users')
-      ? '00000000-0000-4000-8000-000000000000'
-      : '999999',
-  );
+  path
+    .replace(
+      ':id',
+      path.startsWith('/admin/users')
+        ? '00000000-0000-4000-8000-000000000000'
+        : '999999',
+    )
+    .replace(':type', 'dish');
 
 describe('access to every endpoint', () => {
   let app: TestApp;
@@ -32,8 +34,8 @@ describe('access to every endpoint', () => {
   });
   afterAll(() => app.stop());
 
-  it('covers the 83 endpoints of the task file', () => {
-    expect(endpoints).toHaveLength(83);
+  it('covers the 106 endpoints of the task file', () => {
+    expect(endpoints).toHaveLength(106);
   });
 
   it.each(endpoints)('$method $path exists', async ({ method, path }) => {
