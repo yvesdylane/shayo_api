@@ -3,7 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AdminPointGrantResponseDto } from '../dto/adminPointGrantResponseDto';
 import { GrantPointsDto } from '../dto/grantPointsDto';
+import { PaginatedDto } from '../dto/paginatedDto';
+import { PointGrantQueryDto } from '../dto/pointGrantQueryDto';
 import { UserNotificationModel } from '../models/userNotificationModel';
 import { inDays } from '../utils/dates';
 import { PrismaService } from './prismaService';
@@ -17,6 +21,40 @@ export class PointGrantService {
     private readonly wallets: WalletService,
     private readonly promotions: PromotionService,
   ) {}
+
+  async list(query: PointGrantQueryDto) {
+    const text = query.search && {
+      contains: query.search,
+      mode: 'insensitive' as const,
+    };
+    const where: Prisma.SpecialPointGrantWhereInput = {
+      wallet: { userId: query.userId },
+      ...(text && {
+        OR: [
+          { source: text },
+          { wallet: { user: { userName: text } } },
+          { wallet: { user: { firstName: text } } },
+          { wallet: { user: { surName: text } } },
+          { wallet: { user: { email: text } } },
+        ],
+      }),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.specialPointGrant.findMany({
+        where,
+        include: { wallet: { include: { user: true } } },
+        orderBy: { id: 'desc' },
+        skip: query.skip,
+        take: query.limit,
+      }),
+      this.prisma.specialPointGrant.count({ where }),
+    ]);
+    return new PaginatedDto(
+      rows.map((row) => AdminPointGrantResponseDto.from(row)),
+      total,
+      query,
+    );
+  }
 
   /** Gives special points to every user in the list, or to nobody. */
   async grant(userIds: string[], dto: GrantPointsDto) {
