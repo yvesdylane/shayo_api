@@ -1,16 +1,19 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { CancelOrderDto } from '../dto/cancelOrderDto';
 import { CreateOrderDto } from '../dto/createOrderDto';
 import type { OrderItemDto } from '../dto/orderItemDto';
 import { OrderQueryDto } from '../dto/orderQueryDto';
 import { OrderResponseDto } from '../dto/orderResponseDto';
 import { PaginatedDto } from '../dto/paginatedDto';
 import { UpdateOrderStatusDto } from '../dto/updateOrderStatusDto';
+import type { AdminModel } from '../models/adminModel';
 import { BranchNotificationModel } from '../models/branchNotificationModel';
 import { BranchWalletModel } from '../models/branchWalletModel';
 import { OrderDishModel } from '../models/orderDishModel';
@@ -19,6 +22,7 @@ import { OrderModel } from '../models/orderModel';
 import { PaymentModel } from '../models/paymentModel';
 import { UserNotificationModel } from '../models/userNotificationModel';
 import { ORDER_DETAILS } from '../utils/orderDetails';
+import { ORDER_STAGE_STATUSES } from '../utils/orderStages';
 import { canMoveOrder } from '../utils/orderTransitions';
 import { priceToPoints } from '../utils/points';
 import { NotificationService } from './notificationService';
@@ -125,6 +129,55 @@ export class OrderService {
       }
     });
     return this.findOne({ id });
+  }
+
+  /**
+   * A platform admin can stop any order that was not delivered yet. After that
+   * the money belongs to the branch, which may already have withdrawn it.
+   */
+  async cancelByAdmin(
+    admin: AdminModel,
+    id: bigint,
+    dto: CancelOrderDto,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.order.findUnique({ where: { id } });
+      if (!row) throw new NotFoundException('Order not found');
+      if (row.userId === admin.userId) {
+        throw new ForbiddenException('Another admin must cancel your order');
+      }
+
+      // Only one request can take the order out of the open statuses
+      const { count } = await tx.order.updateMany({
+        where: { id, status: { in: ORDER_STAGE_STATUSES.open } },
+        data: { status: 'cancelled' },
+      });
+      if (count === 0) {
+        throw new ConflictException(
+          'Only an order that was not delivered can be cancelled',
+        );
+      }
+
+      const order = await this.refund(tx, id);
+      if (order.userId) {
+        await this.notifications.notifyUser(
+          tx,
+          new UserNotificationModel({
+            userId: order.userId,
+            content: `Your order #${id} was cancelled by Shayo: ${dto.reason}`,
+          }),
+        );
+      }
+      if (order.branchId) {
+        await this.notifications.notifyBranch(
+          tx,
+          new BranchNotificationModel({
+            branchId: order.branchId,
+            content: `Order #${id} was cancelled by Shayo: ${dto.reason}`,
+          }),
+        );
+      }
+    });
   }
 
   async updateStatus(
