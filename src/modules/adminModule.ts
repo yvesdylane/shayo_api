@@ -3,6 +3,7 @@ import { AdminAuthController } from '../controllers/adminAuthController';
 import { AdminDishController } from '../controllers/adminDishController';
 import { AdminDrinkController } from '../controllers/adminDrinkController';
 import { AdminMoneyController } from '../controllers/adminMoneyController';
+import { AdminNotificationController } from '../controllers/adminNotificationController';
 import { AdminOrderController } from '../controllers/adminOrderController';
 import { AdminPlatformController } from '../controllers/adminPlatformController';
 import { AdminPromotionController } from '../controllers/adminPromotionController';
@@ -14,6 +15,7 @@ import { AdminRestaurantService } from '../services/adminRestaurantService';
 import { AdminReviewService } from '../services/adminReviewService';
 import { AdminService } from '../services/adminService';
 import { AdminUserService } from '../services/adminUserService';
+import { BroadcastService } from '../services/broadcastService';
 import { CatalogueDishService } from '../services/catalogueDishService';
 import { CatalogueDrinkService } from '../services/catalogueDrinkService';
 import { DashboardService } from '../services/dashboardService';
@@ -48,6 +50,7 @@ import { WalletModule } from './walletModule';
     AdminReviewController,
     AdminDishController,
     AdminDrinkController,
+    AdminNotificationController,
   ],
   providers: [
     AdminService,
@@ -60,6 +63,7 @@ import { WalletModule } from './walletModule';
     TransactionService,
     CatalogueDishService,
     CatalogueDrinkService,
+    BroadcastService,
   ],
 })
 export class AdminModule {}
