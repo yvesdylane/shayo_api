@@ -9,6 +9,7 @@ import { AuthModule } from './authModule';
 import { NotificationModule } from './notificationModule';
 import { OrderModule } from './orderModule';
 import { PayoutModule } from './payoutModule';
+import { ReportModule } from './reportModule';
 import { RestaurantAdminModule } from './restaurantAdminModule';
 import { RestaurantModule } from './restaurantModule';
 import { ReviewModule } from './reviewModule';
@@ -22,6 +23,7 @@ import { ReviewModule } from './reviewModule';
     ReviewModule,
     PayoutModule,
     NotificationModule,
+    ReportModule,
   ],
   controllers: [
     BranchDishController,

@@ -4,6 +4,7 @@ import { CurrentBranchId } from '../decorators/currentBranchIdDecorator';
 import { CurrentUser } from '../decorators/currentUserDecorator';
 import { NotificationQueryDto } from '../dto/notificationQueryDto';
 import { PaginationQueryDto } from '../dto/paginationQueryDto';
+import { ReportQueryDto } from '../dto/reportQueryDto';
 import { RequestPayoutDto } from '../dto/requestPayoutDto';
 import { ReviewQueryDto } from '../dto/reviewQueryDto';
 import { ParseIdPipe } from '../pipes/parseIdPipe';
@@ -11,6 +12,7 @@ import { BranchWalletService } from '../services/branchWalletService';
 import { MenuService } from '../services/menuService';
 import { NotificationService } from '../services/notificationService';
 import { PayoutService } from '../services/payoutService';
+import { ReportService } from '../services/reportService';
 import { ReviewService } from '../services/reviewService';
 import type { AuthUser } from '../types/authUser';
 
@@ -22,6 +24,7 @@ export class BranchOverviewController {
     private readonly walletService: BranchWalletService,
     private readonly payoutService: PayoutService,
     private readonly notificationService: NotificationService,
+    private readonly reportService: ReportService,
   ) {}
 
   @Get('menu')
@@ -38,6 +41,14 @@ export class BranchOverviewController {
     @Query() query: ReviewQueryDto,
   ) {
     return this.reviewService.listForBranch(branchId, query);
+  }
+
+  @Get('reports')
+  getReport(
+    @CurrentBranchId() branchId: number,
+    @Query() query: ReportQueryDto,
+  ) {
+    return this.reportService.forBranch(branchId, query);
   }
 
   @Get('wallet')
