@@ -5,8 +5,8 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AddRestaurantDrinkDto } from '../dto/addRestaurantDrinkDto';
+import { MenuQueryDto } from '../dto/menuQueryDto';
 import { PaginatedDto } from '../dto/paginatedDto';
-import { PaginationQueryDto } from '../dto/paginationQueryDto';
 import { RestaurantDrinkResponseDto } from '../dto/restaurantDrinkResponseDto';
 import { UpdateMenuItemDto } from '../dto/updateMenuItemDto';
 import { DrinkModel } from '../models/drinkModel';
@@ -21,8 +21,13 @@ export class RestaurantDrinkService {
     private readonly menus: MenuService,
   ) {}
 
-  async list(restaurantId: number, query: PaginationQueryDto) {
-    const where = { restaurantId };
+  async list(restaurantId: number, query: MenuQueryDto) {
+    const where: Prisma.RestaurantDrinkWhereInput = {
+      restaurantId,
+      drink: query.search
+        ? { name: { contains: query.search, mode: 'insensitive' } }
+        : undefined,
+    };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.restaurantDrink.findMany({
         where,
