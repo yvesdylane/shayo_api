@@ -11,9 +11,10 @@ import { CancelOrderDto } from '../dto/cancelOrderDto';
 import { CreateOrderDto } from '../dto/createOrderDto';
 import type { OrderItemDto } from '../dto/orderItemDto';
 import { OrderQueryDto } from '../dto/orderQueryDto';
-import { OrderResponseDto } from '../dto/orderResponseDto';
 import { PaginatedDto } from '../dto/paginatedDto';
 import { UpdateOrderStatusDto } from '../dto/updateOrderStatusDto';
+import { UserOrderQueryDto } from '../dto/userOrderQueryDto';
+import { UserOrderResponseDto } from '../dto/userOrderResponseDto';
 import type { AdminModel } from '../models/adminModel';
 import { BranchNotificationModel } from '../models/branchNotificationModel';
 import { BranchWalletModel } from '../models/branchWalletModel';
@@ -31,6 +32,11 @@ import { PrismaService } from './prismaService';
 import { PromotionService } from './promotionService';
 import { SystemSettingService } from './systemSettingService';
 import { GrantUsage, WalletService } from './walletService';
+
+const USER_ORDER_DETAILS = {
+  ...ORDER_DETAILS,
+  branch: { include: { restaurant: true } },
+} satisfies Prisma.OrderInclude;
 
 const BRANCH_ORDER_DETAILS = {
   ...ORDER_DETAILS,
@@ -67,7 +73,7 @@ export class OrderService {
     userId: string,
     dto: CreateOrderDto,
     idempotencyKey: string | null,
-  ): Promise<OrderResponseDto> {
+  ): Promise<UserOrderResponseDto> {
     const repeated = await this.findByKey(userId, idempotencyKey);
     if (repeated) return repeated;
 
@@ -89,7 +95,7 @@ export class OrderService {
     }
   }
 
-  getForUser(userId: string, id: bigint): Promise<OrderResponseDto> {
+  getForUser(userId: string, id: bigint): Promise<UserOrderResponseDto> {
     return this.findOne({ id, userId });
   }
 
@@ -110,7 +116,7 @@ export class OrderService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.order.findMany({
         where,
-        include: ORDER_DETAILS,
+        include: USER_ORDER_DETAILS,
         orderBy: { id: 'desc' },
         skip: query.skip,
         take: query.limit,
@@ -118,7 +124,7 @@ export class OrderService {
       this.prisma.order.count({ where }),
     ]);
     return new PaginatedDto(
-      rows.map((row) => OrderResponseDto.from(row)),
+      rows.map((row) => UserOrderResponseDto.from(row)),
       total,
       query,
     );
@@ -136,7 +142,7 @@ export class OrderService {
     return this.listForStaff({ branchId, branch: { restaurantId } }, query);
   }
 
-  async cancel(userId: string, id: bigint): Promise<OrderResponseDto> {
+  async cancel(userId: string, id: bigint): Promise<UserOrderResponseDto> {
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.order.updateMany({
         where: { id, userId, status: 'pending' },
@@ -456,20 +462,20 @@ export class OrderService {
     if (!idempotencyKey) return null;
     const row = await this.prisma.order.findUnique({
       where: { userId_idempotencyKey: { userId, idempotencyKey } },
-      include: ORDER_DETAILS,
+      include: USER_ORDER_DETAILS,
     });
-    return row && OrderResponseDto.from(row);
+    return row && UserOrderResponseDto.from(row);
   }
 
   private async findOne(
     where: Prisma.OrderWhereInput,
-  ): Promise<OrderResponseDto> {
+  ): Promise<UserOrderResponseDto> {
     const row = await this.prisma.order.findFirst({
       where,
-      include: ORDER_DETAILS,
+      include: USER_ORDER_DETAILS,
     });
     if (!row) throw new NotFoundException('Order not found');
-    return OrderResponseDto.from(row);
+    return UserOrderResponseDto.from(row);
   }
 
   /** Orders as a restaurant sees them. */
