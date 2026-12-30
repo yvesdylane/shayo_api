@@ -11,7 +11,7 @@ import {
 import { CurrentRestaurantId } from '../decorators/currentRestaurantIdDecorator';
 import { RestaurantAdminController } from '../decorators/restaurantAdminControllerDecorator';
 import { AddRestaurantDishDto } from '../dto/addRestaurantDishDto';
-import { PaginationQueryDto } from '../dto/paginationQueryDto';
+import { MenuQueryDto } from '../dto/menuQueryDto';
 import { UpdateMenuItemDto } from '../dto/updateMenuItemDto';
 import { ParseIdPipe } from '../pipes/parseIdPipe';
 import { RestaurantDishService } from '../services/restaurantDishService';
@@ -23,7 +23,7 @@ export class RestaurantDishController {
   @Get()
   list(
     @CurrentRestaurantId() restaurantId: number,
-    @Query() query: PaginationQueryDto,
+    @Query() query: MenuQueryDto,
   ) {
     return this.dishService.list(restaurantId, query);
   }
