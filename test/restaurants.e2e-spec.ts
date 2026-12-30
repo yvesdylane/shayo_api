@@ -104,6 +104,25 @@ describe('restaurants, menus, staff and reviews', () => {
       .expect(403);
   });
 
+  it('searches the dishes on the menu by name', async () => {
+    const path = '/restaurant-admin/dishes';
+    for (const name of ['Koki beans', 'Achu soup']) {
+      await app
+        .call('post', path, shop.owner, { name, price: 1500 })
+        .expect(201);
+    }
+    const { body } = await app
+      .call('get', `${path}?search=ACHU`, shop.owner)
+      .expect(200);
+    expect(body).toMatchObject({
+      data: [{ name: 'Achu soup' }],
+      meta: { total: 1 },
+    });
+    await app
+      .call('get', `${path}?search=${'a'.repeat(101)}`, shop.owner)
+      .expect(400);
+  });
+
   it('protects what has been ordered from deletion', async () => {
     const user = await app.createAccount();
     await app.setPoints(user, 10_000);
