@@ -111,8 +111,16 @@ export class OrderService {
     return BranchOrderResponseDto.from(row);
   }
 
-  async listForUser(userId: string, query: OrderQueryDto) {
-    const where = this.matching({ userId }, query);
+  async listForUser(userId: string, query: UserOrderQueryDto) {
+    const { open } = ORDER_STAGE_STATUSES;
+    const where: Prisma.OrderWhereInput = {
+      AND: [
+        this.matching({ userId }, query),
+        query.isOpen === undefined
+          ? {}
+          : { status: query.isOpen ? { in: open } : { notIn: open } },
+      ],
+    };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.order.findMany({
         where,
