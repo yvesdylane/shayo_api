@@ -90,6 +90,31 @@ describe('wallet and orders', () => {
     expect(await points()).toEqual([0, 0]);
   });
 
+  it('lists open and past orders apart, with their restaurant', async () => {
+    await app.setPoints(user, 11000);
+    const first = (await place().expect(201)).body as Order;
+    const second = (await place().expect(201)).body as Order;
+    await app.call('patch', `/orders/${first.id}/cancel`, user).expect(200);
+
+    const list = async (query: string) =>
+      (await app.call('get', `/orders?${query}`, user).expect(200)).body as {
+        data: Order[];
+        meta: { total: number };
+      };
+    const open = await list('isOpen=true');
+    expect(open.data.map((order) => order.id)).toEqual([second.id]);
+    expect(open.data[0]).toMatchObject({
+      restaurantId: shop.restaurantId,
+      restaurantName: 'Chez Shayo',
+      branchName: 'Bastos',
+    });
+    const past = await list('isOpen=false');
+    expect(past.data.map((order) => order.id)).toEqual([first.id]);
+    expect((await list('')).meta.total).toBe(2);
+    expect((await list('isOpen=true&status=cancelled')).meta.total).toBe(0);
+    await app.call('get', '/orders?isOpen=maybe', user).expect(400);
+  });
+
   it('pays with prices from the database and settles on delivery', async () => {
     await app.setPoints(user, 6000);
     const { body } = await place().expect(201);
