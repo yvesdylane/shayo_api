@@ -18,6 +18,7 @@ import { UserWalletModel } from '../models/userWalletModel';
 import type { TokenPayload } from '../types/tokenPayload';
 import { CodeDeliveryService } from './codeDeliveryService';
 import { CodePurpose, CodeService } from './codeService';
+import { LoginLimitService } from './loginLimitService';
 import { PrismaService } from './prismaService';
 import { TokenService } from './tokenService';
 
@@ -31,6 +32,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
+    private readonly loginLimit: LoginLimitService,
     private readonly codes: CodeService,
     private readonly delivery: CodeDeliveryService,
   ) {}
@@ -206,6 +208,7 @@ export class AuthService {
   }
 
   private async checkCredentials(dto: LoginDto): Promise<UserModel> {
+    await this.loginLimit.check(dto.email);
     const user = await this.findByEmail(dto);
     const isValid = await bcrypt.compare(
       dto.password,

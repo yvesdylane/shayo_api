@@ -8,6 +8,7 @@ import { JwtAuthGuard } from '../guards/jwtAuthGuard';
 import { AuthService } from '../services/authService';
 import { CodeDeliveryService } from '../services/codeDeliveryService';
 import { CodeService } from '../services/codeService';
+import { LoginLimitService } from '../services/loginLimitService';
 import { TokenService } from '../services/tokenService';
 import { UserService } from '../services/userService';
 
@@ -34,6 +35,7 @@ import { UserService } from '../services/userService';
     UserService,
     CodeService,
     CodeDeliveryService,
+    LoginLimitService,
     TokenService,
     JwtAuthGuard,
   ],
