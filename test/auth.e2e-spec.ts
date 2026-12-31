@@ -133,6 +133,46 @@ describe('authentication', () => {
     await login(email, PASSWORD).expect(401);
   });
 
+  it('refuses a token from the moment it is logged out', async () => {
+    const { email, account } = await register();
+    const { body } = await login(email, PASSWORD).expect(200);
+    const other = { ...account, token: (body as { token: string }).token };
+    await app.call('post', '/auth/logout', account).expect(204);
+    await app.call('get', '/auth/me', account).expect(401);
+    await app.call('post', '/auth/logout', account).expect(401);
+    await app.call('get', '/auth/me', other).expect(200);
+  });
+
+  it('keeps every logout that comes at the same time', async () => {
+    const { email } = await register();
+    const accounts = await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        const { body } = await login(email, PASSWORD).expect(200);
+        return { id: '', email, token: (body as { token: string }).token };
+      }),
+    );
+    await Promise.all(
+      accounts.map((a) => app.call('post', '/auth/logout', a).expect(204)),
+    );
+    for (const account of accounts) {
+      await app.call('get', '/auth/me', account).expect(401);
+    }
+  });
+
+  it('forgets a revoked token once it has expired', async () => {
+    const { account } = await register();
+    await app.prisma.user.update({
+      where: { id: account.id },
+      data: { revokedTokens: ['1.old', '9999999999.new'] },
+    });
+    await app.call('post', '/auth/logout', account).expect(204);
+    const { revokedTokens } = await app.prisma.user.findUniqueOrThrow({
+      where: { id: account.id },
+    });
+    expect(revokedTokens).toHaveLength(2);
+    expect(revokedTokens).not.toContain('1.old');
+  });
+
   it('lets only admins use the admin login', async () => {
     const { body, email, account } = await register();
     const adminLogin = () =>
@@ -174,6 +214,16 @@ describe('authentication', () => {
         surName: 'Ngo Bell',
         isVerified: true,
       });
+    });
+
+    it('uses a better auth session only once', async () => {
+      const { status } = await session(`once${process.pid}@gmail.com`);
+      expect(status).toBe(200);
+      await app
+        .call('post', '/auth/google', undefined, {
+          token: `token-${process.pid}-${count}`,
+        })
+        .expect(401);
     });
 
     it('drops the password of someone who squatted the address', async () => {
