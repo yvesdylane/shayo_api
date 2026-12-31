@@ -1,3 +1,4 @@
+import { LoginLimitService } from '../src/services/loginLimitService';
 import { Account, TestApp } from './testApp';
 
 const PASSWORD = ' p<b>ass</b>word ';
@@ -50,7 +51,16 @@ describe('authentication', () => {
     const { body } = await register();
     const send = (data: object) =>
       app.call('post', '/auth/register', undefined, data);
-    await send(body).expect(409);
+    const refusals = await Promise.all(
+      (['email', 'userName', 'phone'] as const).map((field) =>
+        send({ ...input(), [field]: body[field] }).expect(409),
+      ),
+    );
+    const messages = refusals.map(
+      (answer) => (answer.body as { message: string }).message,
+    );
+    // The same words whatever is taken
+    expect(new Set(messages).size).toBe(1);
     await send({ ...input(), isVerified: true }).expect(400);
     await send({ ...input(), password: 'short' }).expect(400);
     await send({ ...input(), email: 'nope' }).expect(400);
@@ -133,6 +143,46 @@ describe('authentication', () => {
     await login(email, PASSWORD).expect(401);
   });
 
+  it('refuses a token from the moment it is logged out', async () => {
+    const { email, account } = await register();
+    const { body } = await login(email, PASSWORD).expect(200);
+    const other = { ...account, token: (body as { token: string }).token };
+    await app.call('post', '/auth/logout', account).expect(204);
+    await app.call('get', '/auth/me', account).expect(401);
+    await app.call('post', '/auth/logout', account).expect(401);
+    await app.call('get', '/auth/me', other).expect(200);
+  });
+
+  it('keeps every logout that comes at the same time', async () => {
+    const { email } = await register();
+    const accounts = await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        const { body } = await login(email, PASSWORD).expect(200);
+        return { id: '', email, token: (body as { token: string }).token };
+      }),
+    );
+    await Promise.all(
+      accounts.map((a) => app.call('post', '/auth/logout', a).expect(204)),
+    );
+    for (const account of accounts) {
+      await app.call('get', '/auth/me', account).expect(401);
+    }
+  });
+
+  it('forgets a revoked token once it has expired', async () => {
+    const { account } = await register();
+    await app.prisma.user.update({
+      where: { id: account.id },
+      data: { revokedTokens: ['1.old', '9999999999.new'] },
+    });
+    await app.call('post', '/auth/logout', account).expect(204);
+    const { revokedTokens } = await app.prisma.user.findUniqueOrThrow({
+      where: { id: account.id },
+    });
+    expect(revokedTokens).toHaveLength(2);
+    expect(revokedTokens).not.toContain('1.old');
+  });
+
   it('lets only admins use the admin login', async () => {
     const { body, email, account } = await register();
     const adminLogin = () =>
@@ -142,7 +192,45 @@ describe('authentication', () => {
       });
     await adminLogin().expect(401);
     await app.prisma.admin.create({ data: { userId: account.id, rank: 'AD' } });
-    await adminLogin().expect(200);
+    const { body: answer } = await adminLogin().expect(200);
+    expect(answer).not.toHaveProperty('token');
+
+    const code = app.codes.get(email)!;
+    const verify = (value: string) =>
+      app.call('post', '/admin/login/verify', undefined, {
+        email,
+        code: value,
+      });
+    await verify('AAAAAAAA').expect(400);
+    // A code for one purpose is worth nothing for another
+    await app
+      .call('post', '/auth/reset-password', undefined, {
+        email,
+        code,
+        newPassword: 'Password123',
+      })
+      .expect(400);
+    const answers = await Promise.all([verify(code), verify(code)]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
+    const opened = answers.find(({ status }) => status === 200)!;
+    const { token } = opened.body as { token: string };
+
+    const admin = { ...account, token };
+    await app.call('get', '/admin/dashboard', admin).expect(200);
+    const access = await app.call('get', '/auth/me/access', admin).expect(200);
+    expect(access.body).toMatchObject({ adminRank: 'AD' });
+    await app.prisma.admin.delete({ where: { userId: account.id } });
+    await app.call('get', '/admin/dashboard', admin).expect(403);
+  });
+
+  it('gives no admin power to a login without the code', async () => {
+    const { email, account } = await register();
+    await app.prisma.admin.create({ data: { userId: account.id, rank: 'SA' } });
+    const { body } = await login(email, PASSWORD).expect(200);
+    const normal = { ...account, token: (body as { token: string }).token };
+    await app.call('get', '/admin/dashboard', normal).expect(403);
+    const access = await app.call('get', '/auth/me/access', normal).expect(200);
+    expect(access.body).toMatchObject({ adminRank: null });
   });
 
   describe('google', () => {
@@ -174,6 +262,16 @@ describe('authentication', () => {
         surName: 'Ngo Bell',
         isVerified: true,
       });
+    });
+
+    it('uses a better auth session only once', async () => {
+      const { status } = await session(`once${process.pid}@gmail.com`);
+      expect(status).toBe(200);
+      await app
+        .call('post', '/auth/google', undefined, {
+          token: `token-${process.pid}-${count}`,
+        })
+        .expect(401);
     });
 
     it('drops the password of someone who squatted the address', async () => {
@@ -214,5 +312,30 @@ describe('rate limits', () => {
     }
     expect(statuses.slice(0, 5)).toEqual([401, 401, 401, 401, 401]);
     expect(statuses.slice(5)).toEqual([429, 429]);
+  });
+
+  it('counts the attempts on one account from every address', async () => {
+    const limit = app.app.get(LoginLimitService);
+    const email = 'target@example.com';
+    for (let i = 0; i < 20; i++) await limit.check(email);
+    for (const [path, written] of [
+      ['/auth/login', 'Target@Example.com'],
+      ['/auth/login', '<b>target@example.com</b>'],
+    ]) {
+      const { status, body } = await app.call('post', path, undefined, {
+        email: written,
+        password: 'x',
+      });
+      expect(status).toBe(429);
+      expect(body).toMatchObject({
+        message: expect.stringContaining('this account') as string,
+      });
+    }
+    await app
+      .call('post', '/auth/login', undefined, {
+        email: 'someone.else@example.com',
+        password: 'x',
+      })
+      .expect(401);
   });
 });

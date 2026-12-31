@@ -24,8 +24,11 @@ export class TopUpBonusConfigDto {
   @IsPoints()
   points?: number;
 
-  /** The most points that one top-up can earn. */
-  @IsOmittable()
+  /** The most points that one top-up can earn. A percentage needs it. */
+  @ValidateIf(
+    (dto: TopUpBonusConfigDto) =>
+      dto.percent !== undefined || dto.maxPoints !== undefined,
+  )
   @IsPoints()
   maxPoints?: number;
 

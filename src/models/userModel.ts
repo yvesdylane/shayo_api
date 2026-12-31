@@ -20,6 +20,7 @@ export class UserModel {
   lastLogin: Date | null;
   isBanned: boolean;
   passwordChangedAt: Date | null;
+  revokedTokens: string[];
 
   constructor(
     data: Partial<UserModel> & Pick<UserModel, 'email' | 'userName'>,

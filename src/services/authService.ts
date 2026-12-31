@@ -4,7 +4,6 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import { auth } from '../auth/betterAuth';
@@ -16,9 +15,12 @@ import { UserResponseDto } from '../dto/userResponseDto';
 import { VerifyCodeDto } from '../dto/verifyCodeDto';
 import { UserModel } from '../models/userModel';
 import { UserWalletModel } from '../models/userWalletModel';
+import type { TokenPayload } from '../types/tokenPayload';
 import { CodeDeliveryService } from './codeDeliveryService';
 import { CodePurpose, CodeService } from './codeService';
+import { LoginLimitService } from './loginLimitService';
 import { PrismaService } from './prismaService';
+import { TokenService } from './tokenService';
 
 const BCRYPT_ROUNDS = 12;
 // Compared against when the account does not exist, so that the response time
@@ -29,7 +31,8 @@ const DUMMY_HASH = bcrypt.hashSync(randomBytes(16).toString('hex'), 12);
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly jwtService: JwtService,
+    private readonly tokens: TokenService,
+    private readonly loginLimit: LoginLimitService,
     private readonly codes: CodeService,
     private readonly delivery: CodeDeliveryService,
   ) {}
@@ -57,15 +60,41 @@ export class AuthService {
     return this.sessionFor(await this.recordLogin(user));
   }
 
-  /** Like login, but only for platform admins. */
+  /** The first step for platform admins: the password, answered by a code. */
   async adminLogin(dto: LoginDto) {
     const user = await this.checkCredentials(dto);
-    const admin = await this.prisma.admin.findUnique({
-      where: { userId: user.id },
-    });
-    if (!admin) throw new UnauthorizedException('Invalid credentials');
+    if (!(await this.isAdmin(user))) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    await this.sendCode(user, 'admin-login');
+    return { message: 'Enter the code that we sent to your email' };
+  }
 
-    return this.sessionFor(await this.recordLogin(user));
+  /** The second step. Only this one opens a session with admin power. */
+  async verifyAdminLogin(dto: VerifyCodeDto) {
+    await this.loginLimit.check(dto.email);
+    const user = await this.findByEmail(dto);
+    if (
+      !user ||
+      user.isBanned ||
+      !this.codes.matches(user, 'admin-login', dto.code) ||
+      !(await this.isAdmin(user))
+    ) {
+      throw new BadRequestException('Invalid or expired code');
+    }
+    // The condition on the code lets only one of two requests use it
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: user.id, code: user.code },
+      data: { code: null, codeExpireAt: null, lastLogin: new Date() },
+    });
+    if (!count) throw new BadRequestException('Invalid or expired code');
+
+    return this.sessionFor(user, { isAdminSession: true });
+  }
+
+  /** Makes the token useless at once, also for someone who copied it. */
+  async logout(token: TokenPayload): Promise<void> {
+    await this.tokens.revoke(token);
   }
 
   async verify(dto: VerifyCodeDto) {
@@ -144,6 +173,10 @@ export class AuthService {
     if (!session?.user?.email || !session.user.emailVerified) {
       throw new UnauthorizedException('Invalid Google session');
     }
+    // It has done its work. Left alone it could open a new session after a logout
+    await this.prisma.authSession.deleteMany({
+      where: { id: session.session.id },
+    });
 
     const { name, image } = session.user;
     const email = session.user.email.toLowerCase();
@@ -196,6 +229,7 @@ export class AuthService {
   }
 
   private async checkCredentials(dto: LoginDto): Promise<UserModel> {
+    await this.loginLimit.check(dto.email);
     const user = await this.findByEmail(dto);
     const isValid = await bcrypt.compare(
       dto.password,
@@ -208,6 +242,12 @@ export class AuthService {
       throw new UnauthorizedException('This account is suspended');
     }
     return user;
+  }
+
+  private async isAdmin(user: UserModel): Promise<boolean> {
+    return !!(await this.prisma.admin.findUnique({
+      where: { userId: user.id },
+    }));
   }
 
   private async recordLogin(user: UserModel): Promise<UserModel> {
@@ -258,14 +298,12 @@ export class AuthService {
         ],
       },
     });
-    if (!taken) return;
-    if (taken.email === user.email) {
-      throw new ConflictException('Email already registered');
+    if (taken) {
+      // Which one is taken would tell strangers who has an account
+      throw new ConflictException(
+        'Something went wrong, check your details and try again',
+      );
     }
-    if (taken.userName === user.userName) {
-      throw new ConflictException('Username already taken');
-    }
-    throw new ConflictException('Phone number already registered');
   }
 
   private userNameFrom(email: string): string {
@@ -273,10 +311,10 @@ export class AuthService {
     return `${base.slice(0, 40) || 'user'}_${randomBytes(4).toString('hex')}`;
   }
 
-  private sessionFor(user: UserModel) {
+  private sessionFor(user: UserModel, options?: { isAdminSession: boolean }) {
     return {
       user: UserResponseDto.from(user),
-      token: this.jwtService.sign({ sub: user.id }),
+      token: this.tokens.sign(user.id, options),
     };
   }
 }

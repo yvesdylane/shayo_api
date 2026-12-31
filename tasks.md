@@ -16,6 +16,7 @@
 | 6 | POST | `/auth/reset-password` | Reset password with token | Public | ✅ | |
 | 7 | GET | `/auth/me` | Get current user profile | All authenticated | ✅ | |
 | 8 | PATCH | `/auth/me` | Update own profile | All authenticated | ✅ | |
+| 107 | POST | `/auth/logout` | Make the current token invalid at once | All authenticated | ✅ | |
 
 ---
 
@@ -75,7 +76,8 @@
 
 | # | Method | Path | Description | Role | Status | Completed by |
 |---|--------|------|-------------|------|--------|-------------|
-| 26 | POST | `/admin/login` | Admin login | Admin | ✅ | |
+| 26 | POST | `/admin/login` | First step of the admin login: the password, answered by a code | Admin | ✅ | |
+| 108 | POST | `/admin/login/verify` | Second step: the code, answered by an admin token | Admin | ✅ | |
 | 27 | GET | `/admin/dashboard` | Platform stats overview | Admin | ✅ | |
 | 28 | GET | `/admin/users` | List all users | Admin | ✅ | |
 | 29 | GET | `/admin/users/:id` | Get user details | Admin | ✅ | |

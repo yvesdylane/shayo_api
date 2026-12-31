@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import type { UserModel } from '../models/userModel';
 
-export type CodePurpose = 'verify' | 'reset-password';
+export type CodePurpose = 'verify' | 'reset-password' | 'admin-login';
 
 // Without 0, O, 1, I and L, which are easy to confuse
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

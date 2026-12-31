@@ -98,6 +98,33 @@ describe('reports', () => {
     }
   });
 
+  it('shows which restaurants the promotions paid for', async () => {
+    const promoted = await app.createRestaurant();
+    const user = await app.createAccount();
+    for (const deduction of [1_000_000, 0]) {
+      const { id } = await app.deliverOrder(user, promoted);
+      await app.prisma.payment.create({
+        data: { orderId: id, userId: user.id, points: 1, deduction },
+      });
+    }
+    const fullPrice = await app.createRestaurant();
+    await app.deliverOrder(user, fullPrice);
+    const { body } = await app
+      .call('get', `/admin/reports?${period()}`, promoted.admin)
+      .expect(200);
+    const { promotionRestaurants } = body as { promotionRestaurants: object[] };
+    expect(promotionRestaurants).toContainEqual({
+      restaurantId: promoted.restaurantId,
+      restaurantName: 'Chez Shayo',
+      orders: 2,
+      discountedOrders: 1,
+      points: 1_000_000,
+    });
+    expect(promotionRestaurants).not.toContainEqual(
+      expect.objectContaining({ restaurantId: fullPrice.restaurantId }),
+    );
+  });
+
   it('refuses a bad period and the branch of another restaurant', async () => {
     const get = (query: string) =>
       app.call('get', `/restaurant-admin/reports?${query}`, shop.owner);

@@ -4,6 +4,7 @@ import { RestaurantAccessDto } from '../dto/restaurantAccessDto';
 import { UpdateProfileDto } from '../dto/updateProfileDto';
 import { UserResponseDto } from '../dto/userResponseDto';
 import { UserModel } from '../models/userModel';
+import type { AuthUser } from '../types/authUser';
 import { PrismaService } from './prismaService';
 
 @Injectable()
@@ -16,8 +17,8 @@ export class UserService {
     return UserResponseDto.from(new UserModel(row));
   }
 
-  /** The platform rank and the restaurant roles of a user. */
-  async getAccess(id: string): Promise<AccessResponseDto> {
+  /** What this session opens. The rank only counts after the admin login. */
+  async getAccess({ userId: id, token }: AuthUser): Promise<AccessResponseDto> {
     const [admin, staff] = await this.prisma.$transaction([
       this.prisma.admin.findUnique({ where: { userId: id } }),
       this.prisma.restaurantUser.findMany({
@@ -27,7 +28,7 @@ export class UserService {
       }),
     ]);
     const dto = new AccessResponseDto();
-    dto.adminRank = admin?.rank ?? null;
+    dto.adminRank = (token.isAdminSession && admin?.rank) || null;
     dto.restaurants = staff.map((row) => RestaurantAccessDto.from(row));
     return dto;
   }
