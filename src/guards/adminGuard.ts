@@ -14,7 +14,10 @@ import { AdminRank } from '../types/ranks';
 const SUPER_ADMIN_ONLY = 'superAdminOnly';
 export const SuperAdminOnly = () => SetMetadata(SUPER_ADMIN_ONLY, true);
 
-/** Lets platform admins through. Runs after JwtAuthGuard. */
+/**
+ * Lets platform admins through. Runs after JwtAuthGuard. The token of a normal
+ * login is refused, because that login has no second step.
+ */
 @Injectable()
 export class AdminGuard implements CanActivate {
   constructor(
@@ -24,6 +27,9 @@ export class AdminGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (!request.user.token.isAdminSession) {
+      throw new ForbiddenException('Admin access required');
+    }
     const row = await this.prisma.admin.findUnique({
       where: { userId: request.user.userId },
     });

@@ -90,7 +90,10 @@ export class TestApp {
     await this.prisma.admin.create({
       data: new AdminModel({ userId: account.id, rank }),
     });
-    return account;
+    const token = this.app
+      .get(TokenService)
+      .sign(account.id, { isAdminSession: true });
+    return { ...account, token };
   }
 
   async setPoints(account: Account, currentPoint: number) {
