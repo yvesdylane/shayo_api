@@ -24,8 +24,11 @@ export class OrderDeductionConfigDto {
   @IsPoints()
   points?: number;
 
-  /** The most points that can be taken off one order. */
-  @IsOmittable()
+  /** The most points that can be taken off one order. A percentage needs it. */
+  @ValidateIf(
+    (dto: OrderDeductionConfigDto) =>
+      dto.percent !== undefined || dto.maxPoints !== undefined,
+  )
   @IsPoints()
   maxPoints?: number;
 }
