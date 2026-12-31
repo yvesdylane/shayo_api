@@ -16,6 +16,7 @@
 | 6 | POST | `/auth/reset-password` | Reset password with token | Public | ✅ | |
 | 7 | GET | `/auth/me` | Get current user profile | All authenticated | ✅ | |
 | 8 | PATCH | `/auth/me` | Update own profile | All authenticated | ✅ | |
+| 107 | POST | `/auth/logout` | Make the current token invalid at once | All authenticated | ✅ | |
 
 ---
 

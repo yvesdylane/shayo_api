@@ -34,8 +34,8 @@ describe('access to every endpoint', () => {
   });
   afterAll(() => app.stop());
 
-  it('covers the 106 endpoints of the task file', () => {
-    expect(endpoints).toHaveLength(106);
+  it('covers the 107 endpoints of the task file', () => {
+    expect(endpoints).toHaveLength(107);
   });
 
   it.each(endpoints)('$method $path exists', async ({ method, path }) => {
