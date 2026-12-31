@@ -37,9 +37,10 @@ export const IsPhone = () =>
       'Phone must be a valid phone number (6-15 digits, optional + prefix)',
   });
 
+/** Encrypted only: the pictures are loaded by the phones of customers. */
 export const IsImageUrl = () =>
   applyDecorators(
-    IsUrl({ protocols: ['http', 'https'], require_protocol: true }),
+    IsUrl({ protocols: ['https'], require_protocol: true }),
     MaxLength(255),
   );
 
