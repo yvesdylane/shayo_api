@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import type { Request } from 'express';
+import { clientNetwork } from '../utils/clientNetwork';
 
 /**
  * Limits requests per client address. X-Forwarded-For is never read directly,
@@ -8,7 +10,9 @@ import { ThrottlerGuard } from '@nestjs/throttler';
  */
 @Injectable()
 export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
-  protected getTracker(req: Record<string, any>): Promise<string> {
-    return Promise.resolve(req.ip ?? req.socket?.remoteAddress ?? 'unknown');
+  protected getTracker(req: Request): Promise<string> {
+    return Promise.resolve(
+      clientNetwork(req.ip ?? req.socket.remoteAddress ?? 'unknown'),
+    );
   }
 }
