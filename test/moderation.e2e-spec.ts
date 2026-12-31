@@ -22,6 +22,8 @@ describe('review moderation', () => {
 
   it('lists every kind, and corrects the rating after a removal', async () => {
     const other = await app.createAccount();
+    await app.deliverOrder(user, shop);
+    await app.deliverOrder(other, shop);
     const review = (account: Account, type: string, body: object) =>
       app.call('post', `/reviews/${type}`, account, body).expect(201);
     const { dishId, drinkId, branchId, restaurantId } = shop;

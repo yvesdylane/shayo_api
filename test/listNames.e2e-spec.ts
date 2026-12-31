@@ -91,6 +91,7 @@ describe('names in the lists of the dashboard', () => {
 
   it('tells the branch which dish or drink a review is about', async () => {
     const user = await app.createAccount();
+    await app.deliverOrder(user, shop);
     const scores = { quality: 4, quantity: 4, presentation: 4 };
     for (const [type, id, name] of [
       ['dish', { dishId: shop.dishId }, /^Ndole /],

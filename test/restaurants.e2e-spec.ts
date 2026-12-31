@@ -216,6 +216,7 @@ describe('restaurants, menus, staff and reviews', () => {
       await app.createAccount(),
       await app.createAccount(),
     ];
+    for (const user of users) await app.deliverOrder(user, shop);
     const review = (user: Account, score: number) =>
       app.call('post', '/reviews/dish', user, {
         dishId: shop.dishId,

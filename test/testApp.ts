@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
-import { Prisma } from '@prisma/client';
+import { OrderStatus, Prisma } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { configureApp } from '../src/config/configureApp';
@@ -149,6 +149,33 @@ export class TestApp {
       dishId: dishes.data[0].id,
       drinkId: drinks.data[0].id,
     };
+  }
+
+  /** An order that the customer has received. */
+  async deliverOrder(
+    account: Account,
+    shop: { branchId: number; dishId?: number; drinkId?: number },
+    status: OrderStatus = 'delivered',
+  ) {
+    const line = {
+      quantity: 1,
+      unitPrice: 1000,
+      totalPrice: 1000,
+    };
+    return this.prisma.order.create({
+      data: {
+        userId: account.id,
+        branchId: shop.branchId,
+        totalPrice: 1000,
+        status,
+        orderDishes: shop.dishId
+          ? { create: { ...line, dishId: shop.dishId } }
+          : undefined,
+        orderDrinks: shop.drinkId
+          ? { create: { ...line, drinkId: shop.drinkId } }
+          : undefined,
+      },
+    });
   }
 
   async branchWallet(branchId: number) {

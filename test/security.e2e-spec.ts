@@ -28,7 +28,7 @@ describe('Security (e2e)', () => {
         .call('post', '/admin/promotions', shop.admin, {
           name: 'Half price',
           type: 'order_deduction',
-          config: { percent: 50 },
+          config: { percent: 50, maxPoints: 100 },
           startDate: new Date(Date.now() - DAY),
         })
         .expect(201);
@@ -52,6 +52,29 @@ describe('Security (e2e)', () => {
     it('gives nothing to the restaurant that is paid the full price', async () => {
       expect(await deductionFor(shop.owner)).toBe(0);
     });
+  });
+
+  it('takes a review only from someone who received the order', async () => {
+    const user = await t.createAccount();
+    const { branchId, dishId, drinkId } = shop;
+    const scores = { quality: 5, quantity: 5, presentation: 5 };
+    const review = (type: string, id: object) =>
+      t.call('post', `/reviews/${type}`, user, { ...id, ...scores });
+
+    await review('dish', { dishId }).expect(403);
+    await review('drink', { drinkId }).expect(403);
+    await review('branch', { branchId }).expect(403);
+
+    await t.deliverOrder(user, { branchId, dishId }, 'preparing');
+    await t.deliverOrder(user, { branchId, dishId }, 'cancelled');
+    await t.deliverOrder(await t.createAccount(), { branchId, dishId });
+    await review('dish', { dishId }).expect(403);
+    await review('branch', { branchId }).expect(403);
+
+    await t.deliverOrder(user, { branchId, dishId });
+    await review('dish', { dishId }).expect(201);
+    await review('branch', { branchId }).expect(201);
+    await review('drink', { drinkId }).expect(403);
   });
 
   it('does not let an admin give points to themselves', async () => {

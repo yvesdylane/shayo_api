@@ -312,9 +312,14 @@ describe('promotions and settings', () => {
 
   it('checks the config against the type', async () => {
     await create({ type: 'top_up_bonus', config: {} }).expect(400);
-    await create({ type: 'top_up_bonus', config: { percent: 101 } }).expect(
-      400,
-    );
+    await create({
+      type: 'top_up_bonus',
+      config: { percent: 101, maxPoints: 1 },
+    }).expect(400);
+    // A percentage without a maximum could cost any amount
+    for (const type of ['top_up_bonus', 'order_deduction']) {
+      await create({ type, config: { percent: 5 } }).expect(400);
+    }
     await create({ type: 'order_deduction', config: { hack: 1 } }).expect(400);
     await create({
       type: 'special_point_grant',
@@ -322,7 +327,7 @@ describe('promotions and settings', () => {
     }).expect(400);
     await create({
       type: 'top_up_bonus',
-      config: { percent: 5 },
+      config: { percent: 5, maxPoints: 100 },
       endDate: '2025-01-01',
     }).expect(400);
   });
@@ -361,7 +366,7 @@ describe('promotions and settings', () => {
       .expect(200);
     await create({
       type: 'top_up_bonus',
-      config: { percent: 10, expiresInDays: 7 },
+      config: { percent: 10, maxPoints: 500, expiresInDays: 7 },
     }).expect(201);
     await create({
       type: 'order_deduction',
