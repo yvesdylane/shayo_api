@@ -46,6 +46,14 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @Post('logout')
+  @HttpCode(204)
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ global: { limit: 10, ttl: MINUTE } })
+  logout(@CurrentUser() user: AuthUser) {
+    return this.authService.logout(user.token);
+  }
+
   @Post('verify')
   @HttpCode(200)
   @Throttle({ global: { limit: 10, ttl: MINUTE } })

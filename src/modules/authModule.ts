@@ -8,6 +8,7 @@ import { JwtAuthGuard } from '../guards/jwtAuthGuard';
 import { AuthService } from '../services/authService';
 import { CodeDeliveryService } from '../services/codeDeliveryService';
 import { CodeService } from '../services/codeService';
+import { TokenService } from '../services/tokenService';
 import { UserService } from '../services/userService';
 
 @Module({
@@ -33,9 +34,10 @@ import { UserService } from '../services/userService';
     UserService,
     CodeService,
     CodeDeliveryService,
+    TokenService,
     JwtAuthGuard,
   ],
-  exports: [AuthService, JwtModule, JwtAuthGuard],
+  exports: [AuthService, TokenService, JwtAuthGuard],
 })
 export class AuthModule implements OnModuleDestroy {
   /** Better Auth has its own database client, which Nest does not know. */

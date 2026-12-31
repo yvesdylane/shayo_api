@@ -4,20 +4,15 @@ import {
   ExecutionContext,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { PrismaService } from '../services/prismaService';
+import { TokenService } from '../services/tokenService';
 import type { AuthenticatedRequest } from '../types/authenticatedRequest';
-
-interface TokenPayload {
-  sub: string;
-  iat: number;
-}
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
-    private readonly jwtService: JwtService,
+    private readonly tokens: TokenService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -28,12 +23,16 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('No token provided');
     }
 
-    const payload = this.verify(token);
+    const payload = this.tokens.read(token);
+    if (!payload) throw new UnauthorizedException('Invalid token');
 
-    // Read the account on every request, so that a ban, a deletion or a new
-    // password takes effect at once and not when the token expires.
+    // Read the account on every request, so that a ban, a deletion, a new
+    // password or a logout takes effect at once and not when the token expires.
     const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
+      where: {
+        id: payload.sub,
+        NOT: { revokedTokens: { has: this.tokens.entryOf(payload) } },
+      },
       select: {
         id: true,
         email: true,
@@ -56,16 +55,9 @@ export class JwtAuthGuard implements CanActivate {
       userId: user.id,
       email: user.email,
       isVerified: user.isVerified,
+      token: payload,
     };
     return true;
-  }
-
-  private verify(token: string): TokenPayload {
-    try {
-      return this.jwtService.verify<TokenPayload>(token);
-    } catch {
-      throw new UnauthorizedException('Invalid token');
-    }
   }
 
   private extractToken(request: Request): string | undefined {

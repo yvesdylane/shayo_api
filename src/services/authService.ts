@@ -4,7 +4,6 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import { auth } from '../auth/betterAuth';
@@ -16,9 +15,11 @@ import { UserResponseDto } from '../dto/userResponseDto';
 import { VerifyCodeDto } from '../dto/verifyCodeDto';
 import { UserModel } from '../models/userModel';
 import { UserWalletModel } from '../models/userWalletModel';
+import type { TokenPayload } from '../types/tokenPayload';
 import { CodeDeliveryService } from './codeDeliveryService';
 import { CodePurpose, CodeService } from './codeService';
 import { PrismaService } from './prismaService';
+import { TokenService } from './tokenService';
 
 const BCRYPT_ROUNDS = 12;
 // Compared against when the account does not exist, so that the response time
@@ -29,7 +30,7 @@ const DUMMY_HASH = bcrypt.hashSync(randomBytes(16).toString('hex'), 12);
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly jwtService: JwtService,
+    private readonly tokens: TokenService,
     private readonly codes: CodeService,
     private readonly delivery: CodeDeliveryService,
   ) {}
@@ -66,6 +67,11 @@ export class AuthService {
     if (!admin) throw new UnauthorizedException('Invalid credentials');
 
     return this.sessionFor(await this.recordLogin(user));
+  }
+
+  /** Makes the token useless at once, also for someone who copied it. */
+  async logout(token: TokenPayload): Promise<void> {
+    await this.tokens.revoke(token);
   }
 
   async verify(dto: VerifyCodeDto) {
@@ -276,7 +282,7 @@ export class AuthService {
   private sessionFor(user: UserModel) {
     return {
       user: UserResponseDto.from(user),
-      token: this.jwtService.sign({ sub: user.id }),
+      token: this.tokens.sign(user.id),
     };
   }
 }

@@ -1,4 +1,3 @@
-import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
@@ -12,6 +11,7 @@ import { UserWalletModel } from '../src/models/userWalletModel';
 import { AppModule } from '../src/modules/appModule';
 import { CodeDeliveryService } from '../src/services/codeDeliveryService';
 import { PrismaService } from '../src/services/prismaService';
+import { TokenService } from '../src/services/tokenService';
 import { AdminRank } from '../src/types/ranks';
 
 type Method = 'get' | 'post' | 'patch' | 'delete';
@@ -81,7 +81,7 @@ export class TestApp {
         ...fields,
       }),
     });
-    const token = this.app.get(JwtService).sign({ sub: user.id });
+    const token = this.app.get(TokenService).sign(user.id);
     return { id: user.id, email: user.email, token };
   }
 
