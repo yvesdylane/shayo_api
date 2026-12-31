@@ -1,3 +1,4 @@
+import { LoginLimitService } from '../src/services/loginLimitService';
 import { Account, TestApp } from './testApp';
 
 const PASSWORD = ' p<b>ass</b>word ';
@@ -264,5 +265,30 @@ describe('rate limits', () => {
     }
     expect(statuses.slice(0, 5)).toEqual([401, 401, 401, 401, 401]);
     expect(statuses.slice(5)).toEqual([429, 429]);
+  });
+
+  it('counts the attempts on one account from every address', async () => {
+    const limit = app.app.get(LoginLimitService);
+    const email = 'target@example.com';
+    for (let i = 0; i < 20; i++) await limit.check(email);
+    for (const [path, written] of [
+      ['/auth/login', 'Target@Example.com'],
+      ['/auth/login', '<b>target@example.com</b>'],
+    ]) {
+      const { status, body } = await app.call('post', path, undefined, {
+        email: written,
+        password: 'x',
+      });
+      expect(status).toBe(429);
+      expect(body).toMatchObject({
+        message: expect.stringContaining('this account') as string,
+      });
+    }
+    await app
+      .call('post', '/auth/login', undefined, {
+        email: 'someone.else@example.com',
+        password: 'x',
+      })
+      .expect(401);
   });
 });
