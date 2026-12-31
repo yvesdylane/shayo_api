@@ -63,6 +63,13 @@ pnpm start:dev
 
 The server starts at `http://localhost:3000` (or `PORT` env variable).
 
+### Behind a proxy
+
+`TRUST_PROXY` is the number of proxies in front of the API. The request limits
+depend on it: too low and all visitors share one limit, too high and anybody can
+forge an address to escape it. The dashboard counts as a proxy, so let it reach
+the API over the same number of proxies as everyone else.
+
 ### First admin
 
 Register an account through `POST /auth/register`, then run:
@@ -91,6 +98,9 @@ the server log. `src/services/codeDeliveryService.ts` is the only place to chang
 - **Orders:** paid with points when placed. Send an `Idempotency-Key` header to
   make a retry safe. The branch earns the full price once the order is delivered,
   and promotions are paid by the platform.
+- **Fraud:** staff get no promotion at their own restaurant, admins cannot give
+  points to themselves or review their own top-ups and payouts, and only an
+  account with a verified email can become staff, owner or admin.
 - **Customer details:** a restaurant sees the name and phone of a customer only
   while the order is open. They are null once it is delivered or cancelled.
 - **Payouts:** a `withdrawer` transaction. The amount leaves the balance when it

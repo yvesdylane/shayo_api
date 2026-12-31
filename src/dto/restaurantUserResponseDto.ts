@@ -11,7 +11,6 @@ export class RestaurantUserResponseDto {
   firstName: string | null;
   surName: string | null;
   email: string;
-  phone: string | null;
 
   static from(
     staff: RestaurantUserModel & { user: UserModel },
@@ -26,7 +25,6 @@ export class RestaurantUserResponseDto {
     dto.firstName = staff.user.firstName;
     dto.surName = staff.user.surName;
     dto.email = staff.user.email;
-    dto.phone = staff.user.phone;
     return dto;
   }
 }

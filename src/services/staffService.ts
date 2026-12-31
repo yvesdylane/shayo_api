@@ -50,6 +50,13 @@ export class StaffService {
       const user = await tx.user.findUnique({ where: { email: dto.email } });
       if (!user) throw new NotFoundException('No account has this email');
 
+      // Anyone can register an address that is not theirs
+      if (!user.isVerified) {
+        throw new ConflictException(
+          'This person must verify their email first',
+        );
+      }
+
       const staff = new RestaurantUserModel({
         userId: user.id,
         restaurantId,

@@ -299,12 +299,19 @@ export class OrderService {
 
     const { conversionRate } = await this.settings.get(tx);
     const fullPoints = priceToPoints(totalPrice, conversionRate);
-    const promotion = await this.promotions.best(
-      tx,
-      'order_deduction',
-      totalPrice,
-      fullPoints,
-    );
+    // The platform pays for promotions, so a restaurant that orders from itself
+    // at a lower price would be paid the difference
+    const isOwnRestaurant = await tx.restaurantUser.findFirst({
+      where: { userId, restaurantId: branch.restaurantId },
+    });
+    const promotion = isOwnRestaurant
+      ? null
+      : await this.promotions.best(
+          tx,
+          'order_deduction',
+          totalPrice,
+          fullPoints,
+        );
     const deduction = Math.min(promotion?.points ?? 0, fullPoints);
     const points = fullPoints - deduction;
     const usage = await this.wallets.spend(tx, userId, points);

@@ -37,9 +37,10 @@ export const IsPhone = () =>
       'Phone must be a valid phone number (6-15 digits, optional + prefix)',
   });
 
+/** Encrypted only: the pictures are loaded by the phones of customers. */
 export const IsImageUrl = () =>
   applyDecorators(
-    IsUrl({ protocols: ['http', 'https'], require_protocol: true }),
+    IsUrl({ protocols: ['https'], require_protocol: true }),
     MaxLength(255),
   );
 
@@ -47,6 +48,18 @@ export const IsImageUrl = () =>
 export const Lowercase = () =>
   Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.toLowerCase() : value,
+  );
+
+/**
+ * The id that a mobile money operator gives to a transfer. Kept in upper case,
+ * so one transfer cannot be submitted again in another case.
+ */
+export const IsTransactionId = () =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) =>
+      typeof value === 'string' ? value.toUpperCase() : value,
+    ),
+    Matches(/^[A-Z0-9._-]{4,100}$/, { message: 'Invalid transaction id' }),
   );
 
 /** Query strings carry "true" and "false" as text. */

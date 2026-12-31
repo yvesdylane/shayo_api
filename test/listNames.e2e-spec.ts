@@ -14,7 +14,7 @@ describe('names in the lists of the dashboard', () => {
 
   it('finds a top-up by its customer or its transaction id', async () => {
     const user = await app.createAccount({ firstName: 'Clarisse' });
-    const trxId = `OM-${user.id}`;
+    const trxId = `OM-${user.id}`.toUpperCase();
     await app
       .call('post', '/wallet/top-up', user, {
         provider: 'orange_money',

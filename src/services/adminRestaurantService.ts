@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AdminRestaurantQueryDto } from '../dto/adminRestaurantQueryDto';
 import { AdminRestaurantResponseDto } from '../dto/adminRestaurantResponseDto';
@@ -121,6 +125,9 @@ export class AdminRestaurantService {
   ) {
     const user = await tx.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('Owner account not found');
+    if (!user.isVerified) {
+      throw new ConflictException('The owner must verify their email first');
+    }
 
     await this.menus.lockRestaurant(tx, restaurantId);
     const owner = new RestaurantUserModel({

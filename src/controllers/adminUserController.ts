@@ -30,8 +30,11 @@ export class AdminUserController {
   }
 
   @Post('grant-points-bulk')
-  grantPointsBulk(@Body() dto: BulkGrantPointsDto) {
-    return this.pointGrantService.grant(dto.userIds, dto);
+  grantPointsBulk(
+    @CurrentAdmin() admin: AdminModel,
+    @Body() dto: BulkGrantPointsDto,
+  ) {
+    return this.pointGrantService.grant(admin, dto.userIds, dto);
   }
 
   @Get(':id')
@@ -50,9 +53,10 @@ export class AdminUserController {
 
   @Post(':id/grant-points')
   grantPoints(
+    @CurrentAdmin() admin: AdminModel,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: GrantPointsDto,
   ) {
-    return this.pointGrantService.grant([id], dto);
+    return this.pointGrantService.grant(admin, [id], dto);
   }
 }
