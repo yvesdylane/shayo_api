@@ -82,12 +82,18 @@ pnpm admin:promote you@example.com
 
 No email provider is connected yet. Outside production the codes are written to
 the server log. `src/services/codeDeliveryService.ts` is the only place to change.
+Platform admins need a code for every login, so in production they cannot log in
+until a provider is connected.
 
 ## How it works
 
 - **Roles:** platform admins are `SA` (super) or `AD`. Staff are `RA` (restaurant
   admin), `BA` (branch admin) or `ST` (staff, no admin access). Only a super admin
   can change admins and system settings.
+- **Sessions:** `POST /auth/logout` refuses the token at once. An admin logs in in
+  two steps: `POST /admin/login` checks the password and sends a code, then
+  `POST /admin/login/verify` returns the token. The token of a normal login opens
+  no admin endpoint. One account takes at most 20 login attempts in 15 minutes.
 - **Several restaurants or branches:** send `X-Restaurant-Id` or `X-Branch-Id` to
   choose one.
 - **Lists:** every list takes `page` and `limit` (at most 100) and returns
@@ -100,7 +106,10 @@ the server log. `src/services/codeDeliveryService.ts` is the only place to chang
   and promotions are paid by the platform.
 - **Fraud:** staff get no promotion at their own restaurant, admins cannot give
   points to themselves or review their own top-ups and payouts, and only an
-  account with a verified email can become staff, owner or admin.
+  account with a verified email can become staff, owner or admin. A percentage
+  promotion needs a maximum number of points.
+- **Reviews:** only for a dish, a drink or a branch that the customer received in
+  a delivered order.
 - **Customer details:** a restaurant sees the name and phone of a customer only
   while the order is open. They are null once it is delivered or cancelled.
 - **Payouts:** a `withdrawer` transaction. The amount leaves the balance when it
