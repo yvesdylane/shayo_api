@@ -150,6 +150,10 @@ export class AuthService {
     if (!session?.user?.email || !session.user.emailVerified) {
       throw new UnauthorizedException('Invalid Google session');
     }
+    // It has done its work. Left alone it could open a new session after a logout
+    await this.prisma.authSession.deleteMany({
+      where: { id: session.session.id },
+    });
 
     const { name, image } = session.user;
     const email = session.user.email.toLowerCase();
