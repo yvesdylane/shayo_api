@@ -7,8 +7,20 @@ export class RestaurantSalesDto {
   sales: number;
 }
 
+/** What the promotions paid on the orders of one restaurant. */
+export class RestaurantPromotionDto {
+  restaurantId: number;
+  restaurantName: string;
+  /** Delivered orders, and how many of them had a discount. */
+  orders: number;
+  discountedOrders: number;
+  points: number;
+}
+
 export class PlatformReportResponseDto extends ReportResponseDto {
   restaurants: RestaurantSalesDto[];
+  /** Starting with the restaurant that cost the most. */
+  promotionRestaurants: RestaurantPromotionDto[];
   newCustomers: number;
   /** FCFA of the top-ups verified in the period. */
   topUps: number;

@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PlatformReportResponseDto } from '../dto/platformReportResponseDto';
+import {
+  PlatformReportResponseDto,
+  RestaurantPromotionDto,
+} from '../dto/platformReportResponseDto';
 import { ReportQueryDto } from '../dto/reportQueryDto';
 import {
   BranchSalesDto,
@@ -62,6 +65,7 @@ export class ReportService {
           _sum: { amount: true },
         }),
       ]);
+    report.promotionRestaurants = await this.promotionRestaurants(query);
     report.restaurants = this.byRestaurant(report.branches);
     report.branches = report.branches.slice(0, TOP);
     report.newCustomers = newCustomers;
@@ -197,6 +201,25 @@ export class ReportService {
       WHERE ${this.soldSql(scope, query)}
       GROUP BY b.id, r.id
       ORDER BY sales DESC, b.id`;
+  }
+
+  /** Who the promotions benefit most, so that abuse stands out. */
+  private promotionRestaurants(query: ReportQueryDto) {
+    return this.prisma.$queryRaw<RestaurantPromotionDto[]>`
+      SELECT r.id AS "restaurantId",
+             r.name AS "restaurantName",
+             COUNT(*)::int AS orders,
+             COUNT(*) FILTER (WHERE p.deduction > 0)::int AS "discountedOrders",
+             SUM(COALESCE(p.deduction, 0))::int AS points
+      FROM orders o
+      JOIN restaurant_branches b ON b.id = o.branch_id
+      JOIN restaurants r ON r.id = b.restaurant_id
+      LEFT JOIN payment p ON p.order_id = o.id
+      WHERE ${this.soldSql({}, query)}
+      GROUP BY r.id
+      HAVING SUM(p.deduction) > 0
+      ORDER BY points DESC, r.id
+      LIMIT ${TOP}`;
   }
 
   /** What was sold, starting with the most popular. */
