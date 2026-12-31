@@ -1,6 +1,10 @@
 import { TransactionProvider } from '@prisma/client';
-import { IsEnum, IsString, Matches } from 'class-validator';
-import { IsMoney, IsPhone } from '../decorators/validationDecorators';
+import { IsEnum, IsString } from 'class-validator';
+import {
+  IsMoney,
+  IsPhone,
+  IsTransactionId,
+} from '../decorators/validationDecorators';
 
 export class TopUpDto {
   @IsEnum(TransactionProvider)
@@ -16,6 +20,6 @@ export class TopUpDto {
 
   /** The transaction id in the operator's confirmation message. */
   @IsString()
-  @Matches(/^[A-Za-z0-9._-]{4,100}$/, { message: 'Invalid transaction id' })
+  @IsTransactionId()
   trxId: string;
 }
