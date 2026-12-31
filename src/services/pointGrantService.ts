@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,6 +9,7 @@ import { AdminPointGrantResponseDto } from '../dto/adminPointGrantResponseDto';
 import { GrantPointsDto } from '../dto/grantPointsDto';
 import { PaginatedDto } from '../dto/paginatedDto';
 import { PointGrantQueryDto } from '../dto/pointGrantQueryDto';
+import type { AdminModel } from '../models/adminModel';
 import { UserNotificationModel } from '../models/userNotificationModel';
 import { inDays } from '../utils/dates';
 import { PrismaService } from './prismaService';
@@ -57,7 +59,10 @@ export class PointGrantService {
   }
 
   /** Gives special points to every user in the list, or to nobody. */
-  async grant(userIds: string[], dto: GrantPointsDto) {
+  async grant(admin: AdminModel, userIds: string[], dto: GrantPointsDto) {
+    if (userIds.includes(admin.userId)) {
+      throw new ForbiddenException('Another admin must give you points');
+    }
     const { amount, expiresAt, source } = await this.resolve(dto);
 
     await this.prisma.$transaction(async (tx) => {
