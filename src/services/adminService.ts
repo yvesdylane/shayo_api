@@ -39,6 +39,9 @@ export class AdminService {
       include: { admin: true },
     });
     if (!user) throw new NotFoundException('User not found');
+    if (!user.isVerified) {
+      throw new ConflictException('This person must verify their email first');
+    }
     if (user.admin) throw new ConflictException('This user is already admin');
 
     const row = await this.prisma.admin.create({
