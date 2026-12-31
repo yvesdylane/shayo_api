@@ -1,5 +1,10 @@
 allowBuilds:
   '@nestjs/core': false
+  '@parcel/watcher': false
   '@prisma/engines': true
   prisma: true
   unrs-resolver: false
+# Fixed versions of packages that others pull in
+overrides:
+  effect@3: ^3.22.1
+  mysql2@3: ^3.25.0
