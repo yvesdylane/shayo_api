@@ -51,7 +51,16 @@ describe('authentication', () => {
     const { body } = await register();
     const send = (data: object) =>
       app.call('post', '/auth/register', undefined, data);
-    await send(body).expect(409);
+    const refusals = await Promise.all(
+      (['email', 'userName', 'phone'] as const).map((field) =>
+        send({ ...input(), [field]: body[field] }).expect(409),
+      ),
+    );
+    const messages = refusals.map(
+      (answer) => (answer.body as { message: string }).message,
+    );
+    // The same words whatever is taken
+    expect(new Set(messages).size).toBe(1);
     await send({ ...input(), isVerified: true }).expect(400);
     await send({ ...input(), password: 'short' }).expect(400);
     await send({ ...input(), email: 'nope' }).expect(400);

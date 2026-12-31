@@ -298,14 +298,12 @@ export class AuthService {
         ],
       },
     });
-    if (!taken) return;
-    if (taken.email === user.email) {
-      throw new ConflictException('Email already registered');
+    if (taken) {
+      // Which one is taken would tell strangers who has an account
+      throw new ConflictException(
+        'Something went wrong, check your details and try again',
+      );
     }
-    if (taken.userName === user.userName) {
-      throw new ConflictException('Username already taken');
-    }
-    throw new ConflictException('Phone number already registered');
   }
 
   private userNameFrom(email: string): string {
