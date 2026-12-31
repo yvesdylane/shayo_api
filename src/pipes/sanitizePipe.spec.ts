@@ -13,6 +13,18 @@ describe('SanitizePipe', () => {
     expect(pipe.transform('<scr<b>ipt>alert(1)')).not.toMatch(/<[^>]*>/);
   });
 
+  it('reads long hostile text quickly', () => {
+    const start = Date.now();
+    pipe.transform('<'.repeat(100_000));
+    pipe.transform('<'.repeat(50_000) + 'a' + '>'.repeat(50_000));
+    expect(Date.now() - start).toBeLessThan(200);
+  });
+
+  it('refuses a body that is nested too deeply', () => {
+    const body: unknown = JSON.parse('['.repeat(5000) + ']'.repeat(5000));
+    expect(() => pipe.transform(body)).toThrow('nested too deeply');
+  });
+
   it('leaves secrets exactly as typed', () => {
     const body = { password: ' <a>secret</a> ', newPassword: ' x ' };
     expect(pipe.transform(body)).toEqual(body);
