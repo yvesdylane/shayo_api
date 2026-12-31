@@ -12,10 +12,12 @@ export class TokenService {
     private readonly prisma: PrismaService,
   ) {}
 
-  sign(userId: string): string {
-    const payload: Pick<TokenPayload, 'sub' | 'jti'> = {
+  /** Only the admin login may ask for a token with admin power. */
+  sign(userId: string, { isAdminSession = false } = {}): string {
+    const payload: Omit<TokenPayload, 'iat' | 'exp'> = {
       sub: userId,
       jti: randomUUID(),
+      ...(isAdminSession && { isAdminSession }),
     };
     return this.jwtService.sign(payload);
   }
