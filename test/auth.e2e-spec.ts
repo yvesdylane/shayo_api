@@ -183,7 +183,45 @@ describe('authentication', () => {
       });
     await adminLogin().expect(401);
     await app.prisma.admin.create({ data: { userId: account.id, rank: 'AD' } });
-    await adminLogin().expect(200);
+    const { body: answer } = await adminLogin().expect(200);
+    expect(answer).not.toHaveProperty('token');
+
+    const code = app.codes.get(email)!;
+    const verify = (value: string) =>
+      app.call('post', '/admin/login/verify', undefined, {
+        email,
+        code: value,
+      });
+    await verify('AAAAAAAA').expect(400);
+    // A code for one purpose is worth nothing for another
+    await app
+      .call('post', '/auth/reset-password', undefined, {
+        email,
+        code,
+        newPassword: 'Password123',
+      })
+      .expect(400);
+    const answers = await Promise.all([verify(code), verify(code)]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
+    const opened = answers.find(({ status }) => status === 200)!;
+    const { token } = opened.body as { token: string };
+
+    const admin = { ...account, token };
+    await app.call('get', '/admin/dashboard', admin).expect(200);
+    const access = await app.call('get', '/auth/me/access', admin).expect(200);
+    expect(access.body).toMatchObject({ adminRank: 'AD' });
+    await app.prisma.admin.delete({ where: { userId: account.id } });
+    await app.call('get', '/admin/dashboard', admin).expect(403);
+  });
+
+  it('gives no admin power to a login without the code', async () => {
+    const { email, account } = await register();
+    await app.prisma.admin.create({ data: { userId: account.id, rank: 'SA' } });
+    const { body } = await login(email, PASSWORD).expect(200);
+    const normal = { ...account, token: (body as { token: string }).token };
+    await app.call('get', '/admin/dashboard', normal).expect(403);
+    const access = await app.call('get', '/auth/me/access', normal).expect(200);
+    expect(access.body).toMatchObject({ adminRank: null });
   });
 
   describe('google', () => {
