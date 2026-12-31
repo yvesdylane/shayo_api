@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { DishReviewResponseDto } from '../dto/dishReviewResponseDto';
 import { DrinkReviewResponseDto } from '../dto/drinkReviewResponseDto';
@@ -12,6 +16,7 @@ import { ReviewScoresDto } from '../dto/reviewScoresDto';
 import { DishReviewModel } from '../models/dishReviewModel';
 import { DrinkReviewModel } from '../models/drinkReviewModel';
 import { BranchReviewModel } from '../models/branchReviewModel';
+import { ORDER_STAGE_STATUSES } from '../utils/orderStages';
 import { PrismaService } from './prismaService';
 import { RatingService } from './ratingService';
 
@@ -24,7 +29,8 @@ const DRINK_NAME = {
 
 /**
  * A user has one review per dish, drink or branch. Sending it again replaces
- * the earlier one. Reviews belong to the item itself, not to an order.
+ * the earlier one. Reviews belong to the item itself, not to an order, but only
+ * someone who received it in an order may write one.
  */
 @Injectable()
 export class ReviewService {
@@ -41,6 +47,9 @@ export class ReviewService {
       where: { id: dto.dishId, branch: { restaurant: { isVerified: true } } },
     });
     if (!dish) throw new NotFoundException('Dish not found');
+    await this.assertReceived(userId, {
+      orderDishes: { some: { dishId: dto.dishId } },
+    });
 
     const review = new DishReviewModel({
       userId,
@@ -68,6 +77,9 @@ export class ReviewService {
       where: { id: dto.drinkId, branch: { restaurant: { isVerified: true } } },
     });
     if (!drink) throw new NotFoundException('Drink not found');
+    await this.assertReceived(userId, {
+      orderDrinks: { some: { drinkId: dto.drinkId } },
+    });
 
     const review = new DrinkReviewModel({
       userId,
@@ -95,6 +107,7 @@ export class ReviewService {
       where: { id: dto.branchId, restaurant: { isVerified: true } },
     });
     if (!branch) throw new NotFoundException('Branch not found');
+    await this.assertReceived(userId, { branchId: dto.branchId });
 
     const review = new BranchReviewModel({
       userId,
@@ -195,6 +208,25 @@ export class ReviewService {
       total,
       query,
     );
+  }
+
+  private async assertReceived(
+    userId: string,
+    what: Prisma.OrderWhereInput,
+  ): Promise<void> {
+    const order = await this.prisma.order.findFirst({
+      where: {
+        ...what,
+        userId,
+        status: { in: ORDER_STAGE_STATUSES.finished },
+      },
+      select: { id: true },
+    });
+    if (!order) {
+      throw new ForbiddenException(
+        'You can review this after you have ordered and received it',
+      );
+    }
   }
 
   private scores(dto: ReviewScoresDto) {
