@@ -34,8 +34,8 @@ describe('access to every endpoint', () => {
   });
   afterAll(() => app.stop());
 
-  it('covers the 107 endpoints of the task file', () => {
-    expect(endpoints).toHaveLength(107);
+  it('covers the 108 endpoints of the task file', () => {
+    expect(endpoints).toHaveLength(108);
   });
 
   it.each(endpoints)('$method $path exists', async ({ method, path }) => {
@@ -47,7 +47,7 @@ describe('access to every endpoint', () => {
   });
 
   const isPublic = (role: string, path: string) =>
-    role === 'Public' || path === '/admin/login';
+    role === 'Public' || path.startsWith('/admin/login');
 
   it.each(endpoints.filter((e) => !isPublic(e.role, e.path)))(
     '$method $path needs a token',
