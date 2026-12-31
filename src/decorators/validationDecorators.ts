@@ -49,6 +49,18 @@ export const Lowercase = () =>
     typeof value === 'string' ? value.toLowerCase() : value,
   );
 
+/**
+ * The id that a mobile money operator gives to a transfer. Kept in upper case,
+ * so one transfer cannot be submitted again in another case.
+ */
+export const IsTransactionId = () =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) =>
+      typeof value === 'string' ? value.toUpperCase() : value,
+    ),
+    Matches(/^[A-Z0-9._-]{4,100}$/, { message: 'Invalid transaction id' }),
+  );
+
 /** Query strings carry "true" and "false" as text. */
 export const QueryBoolean = () =>
   Transform(({ value }: { value: unknown }) =>
