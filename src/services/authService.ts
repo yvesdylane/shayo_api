@@ -60,15 +60,36 @@ export class AuthService {
     return this.sessionFor(await this.recordLogin(user));
   }
 
-  /** Like login, but only for platform admins. */
+  /** The first step for platform admins: the password, answered by a code. */
   async adminLogin(dto: LoginDto) {
     const user = await this.checkCredentials(dto);
-    const admin = await this.prisma.admin.findUnique({
-      where: { userId: user.id },
-    });
-    if (!admin) throw new UnauthorizedException('Invalid credentials');
+    if (!(await this.isAdmin(user))) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    await this.sendCode(user, 'admin-login');
+    return { message: 'Enter the code that we sent to your email' };
+  }
 
-    return this.sessionFor(await this.recordLogin(user));
+  /** The second step. Only this one opens a session with admin power. */
+  async verifyAdminLogin(dto: VerifyCodeDto) {
+    await this.loginLimit.check(dto.email);
+    const user = await this.findByEmail(dto);
+    if (
+      !user ||
+      user.isBanned ||
+      !this.codes.matches(user, 'admin-login', dto.code) ||
+      !(await this.isAdmin(user))
+    ) {
+      throw new BadRequestException('Invalid or expired code');
+    }
+    // The condition on the code lets only one of two requests use it
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: user.id, code: user.code },
+      data: { code: null, codeExpireAt: null, lastLogin: new Date() },
+    });
+    if (!count) throw new BadRequestException('Invalid or expired code');
+
+    return this.sessionFor(user, { isAdminSession: true });
   }
 
   /** Makes the token useless at once, also for someone who copied it. */
@@ -223,6 +244,12 @@ export class AuthService {
     return user;
   }
 
+  private async isAdmin(user: UserModel): Promise<boolean> {
+    return !!(await this.prisma.admin.findUnique({
+      where: { userId: user.id },
+    }));
+  }
+
   private async recordLogin(user: UserModel): Promise<UserModel> {
     return new UserModel(
       await this.prisma.user.update({
@@ -286,10 +313,10 @@ export class AuthService {
     return `${base.slice(0, 40) || 'user'}_${randomBytes(4).toString('hex')}`;
   }
 
-  private sessionFor(user: UserModel) {
+  private sessionFor(user: UserModel, options?: { isAdminSession: boolean }) {
     return {
       user: UserResponseDto.from(user),
-      token: this.tokens.sign(user.id),
+      token: this.tokens.sign(user.id, options),
     };
   }
 }
