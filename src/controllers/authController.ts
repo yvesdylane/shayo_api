@@ -105,7 +105,7 @@ export class AuthController {
   @Get('me/access')
   @UseGuards(JwtAuthGuard)
   getAccess(@CurrentUser() user: AuthUser) {
-    return this.userService.getAccess(user.userId);
+    return this.userService.getAccess(user);
   }
 
   @Patch('me')
